@@ -5,7 +5,7 @@ import {
   FILTER_ALPHA,
   GRAVITY,
   HOVER_ALTITUDE,
-  ISOLATION_SAMPLES,
+  ISOLATION_EVIDENCE,
   LATCH_SAMPLES,
   LATCH_THRESHOLD,
   MASS,
@@ -101,7 +101,7 @@ export class HexacopterSim {
   private directionCosines = Array<number>(ROTOR_COUNT).fill(0);
   private estimatedLoss = Array<number>(ROTOR_COUNT).fill(0);
   private persistence = Array<number>(ROTOR_COUNT).fill(0);
-  private isolationHold = Array<number>(ROTOR_COUNT).fill(0);
+  private isolationEvidence = Array<number>(ROTOR_COUNT).fill(0);
   private latched = Array<boolean>(ROTOR_COUNT).fill(false);
   private isolatedRotor: number | null = null;
   private candidateRotor: number | null = null;
@@ -139,7 +139,7 @@ export class HexacopterSim {
     this.directionCosines = Array<number>(ROTOR_COUNT).fill(0);
     this.estimatedLoss = Array<number>(ROTOR_COUNT).fill(0);
     this.persistence = Array<number>(ROTOR_COUNT).fill(0);
-    this.isolationHold = Array<number>(ROTOR_COUNT).fill(0);
+    this.isolationEvidence = Array<number>(ROTOR_COUNT).fill(0);
     this.latched = Array<boolean>(ROTOR_COUNT).fill(false);
     this.isolatedRotor = null;
     this.candidateRotor = null;
@@ -173,7 +173,7 @@ export class HexacopterSim {
     if (next >= 0.95) {
       this.estimatedLoss[index] = 0;
       this.persistence[index] = 0;
-      this.isolationHold[index] = 0;
+      this.isolationEvidence[index] = 0;
       this.latched[index] = false;
       if (this.isolatedRotor === index) this.isolatedRotor = null;
       if (this.candidateRotor === index) this.candidateRotor = null;
@@ -319,11 +319,9 @@ export class HexacopterSim {
     this.integAtt.y = clamp(this.integAtt.y + pitchErr * dt, -0.35, 0.35);
     this.integAtt.z = clamp(this.integAtt.z + yawErr * dt, -0.25, 0.25);
 
-    const degraded = this.rotorEfficiency.some((efficiency) => efficiency < 0.95);
-    const authority = !this.ftcEnabled && degraded ? 0.58 : 1;
     const torque: Vec3 = {
-      x: authority * (3.1 * rollErr + 0.12 * this.integAtt.x - 0.38 * this.rates.x),
-      y: authority * (3.1 * pitchErr + 0.12 * this.integAtt.y - 0.38 * this.rates.y),
+      x: 3.1 * rollErr + 0.12 * this.integAtt.x - 0.38 * this.rates.x,
+      y: 3.1 * pitchErr + 0.12 * this.integAtt.y - 0.38 * this.rates.y,
       z: 1.4 * yawErr + 0.08 * this.integAtt.z - 0.28 * this.rates.z,
     };
 
@@ -445,7 +443,7 @@ export class HexacopterSim {
       y: 0.065 * observerDot.y,
       z: 0.12 * observerDot.z,
     };
-    this.residual = add(sub(sub(tauEsp, jOmegaDot), yawDrag), gyro);
+    this.residual = sub(add(sub(tauEsp, jOmegaDot), yawDrag), gyro);
 
     const rVec = [this.residual.x, this.residual.y, this.residual.z];
     const projected = matVec(TORQUE_B, matVec(TORQUE_PINV, rVec));
@@ -484,13 +482,13 @@ export class HexacopterSim {
 
       if (this.isolatedRotor === i) {
         this.persistence[i]! += 1;
-        this.isolationHold[i] = Math.max(this.isolationHold[i]!, ISOLATION_SAMPLES);
+        this.isolationEvidence[i] = Math.max(this.isolationEvidence[i]!, ISOLATION_EVIDENCE);
       } else if (this.candidateRotor === i && this.estimatedLoss[i]! > LATCH_THRESHOLD) {
         this.persistence[i]! += 1;
-        this.isolationHold[i]! += 1;
+        this.isolationEvidence[i]! += this.estimatedLoss[i]!;
       } else if (!this.latched[i]) {
         this.persistence[i] = Math.max(0, this.persistence[i]! - 2);
-        this.isolationHold[i] = Math.max(0, this.isolationHold[i]! - 2);
+        this.isolationEvidence[i] = Math.max(0, this.isolationEvidence[i]! - 2);
       }
 
       if (this.persistence[i]! >= LATCH_SAMPLES) {
@@ -499,8 +497,8 @@ export class HexacopterSim {
     }
 
     if (this.isolatedRotor === null) {
-      const isolated = this.isolationHold.findIndex(
-        (hold, i) => hold >= ISOLATION_SAMPLES && this.estimatedLoss[i]! > 0.1,
+      const isolated = this.isolationEvidence.findIndex(
+        (evidence, i) => evidence >= ISOLATION_EVIDENCE && this.estimatedLoss[i]! > 0.1,
       );
       if (isolated >= 0) this.isolatedRotor = isolated;
     }
@@ -522,7 +520,10 @@ export class HexacopterSim {
     if (this.crashed) return "crash";
     if (this.isUnstable()) return "unstable";
     if (this.isolatedRotor !== null) return "isolated";
-    if (this.candidateRotor !== null && this.isolationHold[this.candidateRotor]! >= 8) {
+    if (
+      this.candidateRotor !== null &&
+      this.isolationEvidence[this.candidateRotor]! >= ISOLATION_EVIDENCE / 3
+    ) {
       return "isolating";
     }
     if (this.detectionFlag || this.windMemory > 0 || this.gustTimer > 0 || this.turbulence) {
@@ -553,8 +554,8 @@ export class HexacopterSim {
     this.turbPhase += dt;
     if (this.turbulence) {
       const a = this.turbPhase;
-      // Incommensurate beating keeps the residual wandering so it never
-      // dwells on a rotor-arm signature long enough to isolate a fault.
+      // Incommensurate beating keeps the residual wandering, so on its own it does not
+      // dwell on a rotor-arm signature long enough to isolate a fault.
       const magT = 0.2 * this.windIntensity;
       this.turbTorque = {
         x: magT * Math.sin(4.6 * a) + 0.1 * Math.sin(8.3 * a + 0.7),
