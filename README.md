@@ -12,6 +12,7 @@ It runs entirely in the browser: [open the simulator](https://hexacopter-flight-
 - Send a north, east or lateral gust, switch turbulence on, and change the wind intensity.
 - Switch fault-tolerant control (FTC) off and compare the same failure without it.
 - Start from a preset: Normal Hover, Wind Gust Only, Single Rotor Failure, Wind + Rotor Failure.
+- Fly one of the [four cases the paper simulates](#the-papers-cases).
 
 The page shows the diagnosis, the residual as an arrow against the six rotor directions, the direction cosine and estimated loss for each rotor, the thrust each rotor is asked for and gives, and the attitude and altitude.
 
@@ -50,19 +51,32 @@ It is an educational simulation modelled on the paper's control architecture, no
 
 The constants are in [`src/sim/constants.ts`](src/sim/constants.ts), and a test holds them to these values.
 
+### The paper's cases
+
+Section 4 of the paper simulates four cases. The buttons under **Cases from the paper** fly them at the same times, from hover and with FTC on.
+
+| Case | What happens                          | In the paper                                                         | Here                                             |
+| ---- | ------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
+| 1    | Wind from 3 to 30 s, no failure       | No rotor is blamed. Pitch moves by about 1.2°.                       | No rotor is blamed. The tilt peaks at 6.7°.      |
+| 2    | M1 stops at 3 s, no wind              | M1's loss is estimated at 1 within 5 s. Roll peaks at 2.2°.          | M1 is isolated after 0.4 s. Roll peaks at 18.4°. |
+| 3    | M1 stops at 3 s, wind from 15 to 30 s | The latch holds M1 through the wind.                                 | The same.                                        |
+| 4    | Wind from 3 to 30 s, M1 stops at 15 s | The wind hides the failure. M1 is isolated only once the wind stops. | The same: M1 is isolated at 30.7 s.              |
+
+The order of events and the diagnosis match the paper, but the angles do not. The paper gives no strength or direction for its wind. Here the wind is a steady torque of 0.6 N·m, with a light push, that takes a second to build up and to die down. That strength was chosen so that case 4 goes as the paper describes: at 0.45 N·m the failure is found while the wind still blows.
+
 ### Chosen for this simulator
 
 The paper gives no number for the first two, does not describe the next three, and does not have the last two.
 
-| What                                             | Value here                                                                                                          |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| How closely the residual must match a rotor      | direction cosine of at least 0.94                                                                                   |
-| Smoothing of the estimated loss                  | 0.22 per sample                                                                                                     |
-| When a rotor counts as isolated                  | when its estimated loss, added up over the samples as the suspect, reaches 18. This is before the 150-sample latch. |
-| Wind                                             | three fixed gust directions that fade over 1.8 s, and turbulence made of sine waves                                 |
-| Controller gains, drag and the 6.8 N rotor limit | see `simulator.ts` and `constants.ts`                                                                               |
-| Position hold                                    | the vehicle returns to the centre after a disturbance                                                               |
-| Repair                                           | setting a rotor to 95% or more clears its fault; the paper treats faults as permanent                               |
+| What                                             | Value here                                                                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| How closely the residual must match a rotor      | direction cosine of at least 0.94                                                                                        |
+| Smoothing of the estimated loss                  | 0.22 per sample                                                                                                          |
+| When a rotor counts as isolated                  | when its estimated loss, added up over the samples as the suspect, reaches 18. This is before the 150-sample latch.      |
+| Wind                                             | three fixed gust directions that fade over 1.8 s, turbulence made of sine waves, and a steady wind for the paper's cases |
+| Controller gains, drag and the 6.8 N rotor limit | see `simulator.ts` and `constants.ts`                                                                                    |
+| Position hold                                    | the vehicle returns to the centre after a disturbance                                                                    |
+| Repair                                           | setting a rotor to 95% or more clears its fault; the paper treats faults as permanent                                    |
 
 ## Run it
 

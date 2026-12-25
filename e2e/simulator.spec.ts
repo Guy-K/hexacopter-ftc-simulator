@@ -53,6 +53,15 @@ test("without fault-tolerant control the same failure is not survived", async ({
   await expectUsablePage(page);
 });
 
+test("a case from the paper runs on its own", async ({ page }) => {
+  await page.getByRole("button", { name: "2. Failure, no wind" }).click();
+
+  await expect(page.getByText(/M1 stops at 3 s/)).toBeVisible();
+  await expect(page.getByLabel(/^M1/)).toHaveValue("0");
+  await expect(page.getByText("Fault Isolated: Rotor M1 — Allocation Reconfigured")).toBeVisible();
+  await expectUsablePage(page);
+});
+
 test("a gust is called wind, not a fault", async ({ page }) => {
   await page.getByRole("button", { name: "East gust" }).click();
 
