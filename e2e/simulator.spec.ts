@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { expectUsablePage } from "./layout";
+
+const APP_HOST = "127.0.0.1";
+
+test.beforeEach(async ({ page }) => {
+  // The page must work when nothing but its own server can be reached.
+  await page.route(
+    (url) => url.hostname !== APP_HOST,
+    (route) => route.abort(),
+  );
+  await page.goto("/");
+  await expect(page.locator("canvas").first()).toBeVisible();
+});
+
+test("starts in a steady hover, with the paper it is based on", async ({ page }) => {
+  await expect(page).toHaveTitle("Hexacopter Fault-Tolerant Control");
+  await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
+  await expect(page.getByText("1.15 m")).toBeVisible();
+  await expect(page.getByRole("link", { name: /DOI/ })).toHaveAttribute(
+    "href",
+    "https://doi.org/10.17979/ja-cea.2026.47.13880",
+  );
+  await expectUsablePage(page);
+});
+
+test("draws the vehicle, not an empty scene", async ({ page }) => {
+  const scene = page.locator("canvas").first();
+  // An empty scene has a handful of flat colours, so it makes a far smaller picture.
+  await expect
+    .poll(async () => (await scene.screenshot()).byteLength, { intervals: [500] })
+    .toBeGreaterThan(20_000);
+});
+
+test("a failed rotor is isolated and the vehicle stays up", async ({ page }) => {
+  await page.getByRole("button", { name: "Single Rotor Failure" }).click();
+
+  await expect(page.getByText("Fault Isolated: Rotor M1 — Allocation Reconfigured")).toBeVisible();
+  await expect(page.getByText("Temporal latch ON · anti-reduction barrier")).toBeVisible();
+  await expect(page.getByLabel(/^M1/)).toHaveValue("0");
+  await expectUsablePage(page);
+
+  await page.getByRole("button", { name: "Reset All" }).click();
+  await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
+});
+
+test("without fault-tolerant control the same failure is not survived", async ({ page }) => {
+  await page.getByRole("button", { name: "FTC ON" }).click();
+  await expect(page.getByRole("button", { name: "FTC OFF" })).toBeVisible();
+  await page.getByLabel(/^M5/).fill("0");
+
+  await expect(page.getByText("Crash — press Reset All to recover the hover")).toBeVisible();
+  await expectUsablePage(page);
+});
+
+test("a gust is called wind, not a fault", async ({ page }) => {
+  await page.getByRole("button", { name: "East gust" }).click();
+
+  await expect(page.getByText("External Wind Disturbance — No False Trigger")).toBeVisible();
+  await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Fault Isolated/)).toBeHidden();
+});

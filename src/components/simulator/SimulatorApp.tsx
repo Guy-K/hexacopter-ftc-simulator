@@ -1,11 +1,11 @@
-import { ControlPanel } from './ControlPanel'
-import { HexacopterScene } from './HexacopterScene'
-import { ResidualChart } from './ResidualChart'
-import { DiagnosisBanner, TelemetryPanel } from './TelemetryPanel'
-import { useSimulation } from '../../hooks/useSimulation'
+import { ControlPanel } from "./ControlPanel";
+import { HexacopterScene } from "./HexacopterScene";
+import { ResidualChart } from "./ResidualChart";
+import { DiagnosisBanner, TelemetryPanel } from "./TelemetryPanel";
+import { useSimulation } from "../../hooks/useSimulation";
 
 export default function App() {
-  const sim = useSimulation()
+  const sim = useSimulation();
 
   return (
     <div className="min-h-screen bg-[#070b14] text-[#e8eefc]">
@@ -19,8 +19,8 @@ export default function App() {
               Hovering hexacopter fault-tolerant control
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[#b7c6e4]">
-              Interactive demonstration of actuator fault-tolerant control under wind
-              disturbances, based on Otálora, Gil-Martínez, Rico-Azagra, Nájera and Elvira,
+              Interactive demonstration of actuator fault-tolerant control under wind disturbances,
+              based on Otálora, Gil-Martínez, Rico-Azagra, Nájera and Elvira,
               <span className="italic"> Jornadas de Automática</span>, No. 47, 2026.
             </p>
           </div>
@@ -28,7 +28,7 @@ export default function App() {
             href="https://doi.org/10.17979/ja-cea.2026.47.13880"
             target="_blank"
             rel="noreferrer"
-            className="text-sm text-[#7dd3fc] underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center text-sm text-[#7dd3fc] underline-offset-4 hover:underline"
           >
             DOI: 10.17979/ja-cea.2026.47.13880
           </a>
@@ -50,8 +50,8 @@ export default function App() {
               <div>
                 <h2 className="text-lg font-semibold">Directional residual vector</h2>
                 <p className="text-sm text-[#9fb0d0]">
-                  The white arrow is the live residual. A motor fault holds it on one M1–M6
-                  ray; wind makes it wander without a persistent alignment.
+                  The white arrow is the live residual. A motor fault holds it on one M1–M6 ray;
+                  wind makes it wander without a persistent alignment.
                 </p>
               </div>
             </div>
@@ -74,5 +74,5 @@ export default function App() {
         </div>
       </main>
     </div>
-  )
+  );
 }

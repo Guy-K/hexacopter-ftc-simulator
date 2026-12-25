@@ -82,10 +82,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Hexacopter Fault-Tolerant Control" },
-      { name: "description", content: "Interactive 3D hexacopter demonstrating actuator fault-tolerant control via directional residual analysis under wind disturbances." },
+      {
+        name: "description",
+        content:
+          "Interactive 3D hexacopter demonstrating actuator fault-tolerant control via directional residual analysis under wind disturbances.",
+      },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Hexacopter Fault-Tolerant Control" },
-      { property: "og:description", content: "Interactive 3D hexacopter demonstrating actuator fault-tolerant control via directional residual analysis under wind disturbances." },
+      {
+        property: "og:description",
+        content:
+          "Interactive 3D hexacopter demonstrating actuator fault-tolerant control via directional residual analysis under wind disturbances.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },

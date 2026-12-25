@@ -2,7 +2,19 @@ node_modules
 dist
 .output
 .vinxi
+.wrangler
+coverage
+reports
+.stryker-tmp
+playwright-report
+test-results
 pnpm-lock.yaml
 package-lock.json
 bun.lock
 routeTree.gen.ts
+
+# Written by Lovable, or by its templates.
+.lovable
+AGENTS.md
+roadmap.md
+src/routes/README.md

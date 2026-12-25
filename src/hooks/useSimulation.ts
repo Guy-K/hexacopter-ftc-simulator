@@ -1,86 +1,86 @@
-import { useEffect, useState } from 'react'
-import { HexacopterSim } from '../sim/simulator'
-import type { GustDirection, Telemetry } from '../sim/types'
+import { useEffect, useState } from "react";
+import { HexacopterSim } from "../sim/simulator";
+import type { GustDirection, Telemetry } from "../sim/types";
 
 export interface SimulationApi {
-  sim: HexacopterSim
-  telemetry: Telemetry
-  setFtcEnabled: (enabled: boolean) => void
-  setTurbulence: (enabled: boolean) => void
-  setWindIntensity: (intensity: number) => void
-  setRotorEfficiency: (index: number, efficiency: number) => void
-  cycleRotor: (index: number) => void
-  triggerGust: (direction: GustDirection) => void
-  applyPreset: (preset: 'hover' | 'wind' | 'failure' | 'wind-failure') => void
-  resetAll: () => void
+  sim: HexacopterSim;
+  telemetry: Telemetry;
+  setFtcEnabled: (enabled: boolean) => void;
+  setTurbulence: (enabled: boolean) => void;
+  setWindIntensity: (intensity: number) => void;
+  setRotorEfficiency: (index: number, efficiency: number) => void;
+  cycleRotor: (index: number) => void;
+  triggerGust: (direction: GustDirection) => void;
+  applyPreset: (preset: "hover" | "wind" | "failure" | "wind-failure") => void;
+  resetAll: () => void;
 }
 
 export function useSimulation(): SimulationApi {
-  const [sim] = useState(() => new HexacopterSim())
-  const [telemetry, setTelemetry] = useState<Telemetry>(() => sim.getTelemetry())
+  const [sim] = useState(() => new HexacopterSim());
+  const [telemetry, setTelemetry] = useState<Telemetry>(() => sim.getTelemetry());
 
   useEffect(() => {
-    let frame = 0
-    let last = performance.now()
-    let accumulator = 0
-    let uiClock = 0
+    let frame = 0;
+    let last = performance.now();
+    let accumulator = 0;
+    let uiClock = 0;
 
     const tick = (now: number) => {
-      const elapsed = Math.min(0.05, (now - last) / 1000)
-      last = now
-      accumulator += elapsed
+      const elapsed = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      accumulator += elapsed;
       while (accumulator >= 0.01) {
-        sim.step(0.01)
-        accumulator -= 0.01
+        sim.step(0.01);
+        accumulator -= 0.01;
       }
-      uiClock += elapsed
+      uiClock += elapsed;
       if (uiClock >= 1 / 24) {
-        uiClock = 0
-        setTelemetry(sim.getTelemetry())
+        uiClock = 0;
+        setTelemetry(sim.getTelemetry());
       }
-      frame = requestAnimationFrame(tick)
-    }
+      frame = requestAnimationFrame(tick);
+    };
 
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [sim])
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [sim]);
 
   return {
     sim,
     telemetry,
     setFtcEnabled: (enabled) => {
-      sim.setFtcEnabled(enabled)
-      setTelemetry(sim.getTelemetry())
+      sim.setFtcEnabled(enabled);
+      setTelemetry(sim.getTelemetry());
     },
     setTurbulence: (enabled) => {
-      sim.setTurbulence(enabled)
-      setTelemetry(sim.getTelemetry())
+      sim.setTurbulence(enabled);
+      setTelemetry(sim.getTelemetry());
     },
     setWindIntensity: (intensity) => {
-      sim.setWindIntensity(intensity)
-      setTelemetry(sim.getTelemetry())
+      sim.setWindIntensity(intensity);
+      setTelemetry(sim.getTelemetry());
     },
     setRotorEfficiency: (index, efficiency) => {
-      sim.setRotorEfficiency(index, efficiency)
-      setTelemetry(sim.getTelemetry())
+      sim.setRotorEfficiency(index, efficiency);
+      setTelemetry(sim.getTelemetry());
     },
     cycleRotor: (index) => {
-      sim.cycleRotor(index)
-      setTelemetry(sim.getTelemetry())
+      sim.cycleRotor(index);
+      setTelemetry(sim.getTelemetry());
     },
     triggerGust: (direction) => {
-      sim.triggerGust(direction)
-      setTelemetry(sim.getTelemetry())
+      sim.triggerGust(direction);
+      setTelemetry(sim.getTelemetry());
     },
     applyPreset: (preset) => {
-      sim.applyPreset(preset)
-      setTelemetry(sim.getTelemetry())
+      sim.applyPreset(preset);
+      setTelemetry(sim.getTelemetry());
     },
     resetAll: () => {
-      const ftc = sim.ftcEnabled
-      sim.reset()
-      sim.setFtcEnabled(ftc)
-      setTelemetry(sim.getTelemetry())
+      const ftc = sim.ftcEnabled;
+      sim.reset();
+      sim.setFtcEnabled(ftc);
+      setTelemetry(sim.getTelemetry());
     },
-  }
+  };
 }

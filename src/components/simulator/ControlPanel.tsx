@@ -1,20 +1,20 @@
-import type { GustDirection, Telemetry } from '../../sim/types'
+import type { GustDirection, Telemetry } from "../../sim/types";
 
 interface ControlPanelProps {
-  telemetry: Telemetry
-  onFtc: (enabled: boolean) => void
-  onTurbulence: (enabled: boolean) => void
-  onWindIntensity: (intensity: number) => void
-  onRotorEfficiency: (index: number, efficiency: number) => void
-  onGust: (direction: GustDirection) => void
-  onPreset: (preset: 'hover' | 'wind' | 'failure' | 'wind-failure') => void
-  onReset: () => void
+  telemetry: Telemetry;
+  onFtc: (enabled: boolean) => void;
+  onTurbulence: (enabled: boolean) => void;
+  onWindIntensity: (intensity: number) => void;
+  onRotorEfficiency: (index: number, efficiency: number) => void;
+  onGust: (direction: GustDirection) => void;
+  onPreset: (preset: "hover" | "wind" | "failure" | "wind-failure") => void;
+  onReset: () => void;
 }
 
 function healthLabel(efficiency: number): string {
-  if (efficiency <= 0.05) return 'Failed'
-  if (efficiency < 0.95) return 'Weakened'
-  return 'Healthy'
+  if (efficiency <= 0.05) return "Failed";
+  if (efficiency < 0.95) return "Weakened";
+  return "Healthy";
 }
 
 export function ControlPanel({
@@ -32,23 +32,25 @@ export function ControlPanel({
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
         <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.18em] text-[#8aa0c8]">Fault-tolerant control</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-[#8aa0c8]">
+              Fault-tolerant control
+            </p>
             <h2 className="text-lg font-semibold">Observer, isolation, reallocation</h2>
           </div>
           <button
             type="button"
             onClick={() => onFtc(!telemetry.ftcEnabled)}
-            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
-              telemetry.ftcEnabled ? 'bg-[#3ee0c5] text-[#06211c]' : 'bg-[#ff5d73] text-white'
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
+              telemetry.ftcEnabled ? "bg-[#3ee0c5] text-[#06211c]" : "bg-[#ff5d73] text-[#2b0a10]"
             }`}
           >
-            FTC {telemetry.ftcEnabled ? 'ON' : 'OFF'}
+            FTC {telemetry.ftcEnabled ? "ON" : "OFF"}
           </button>
         </div>
         <p className="text-sm leading-6 text-[#b7c6e4]">
           With FTC on, a persistent residual aligned with one rotor is isolated and the
-          pseudoinverse mixer reallocates thrust. Wind gusts raise the residual without
-          latching a false motor fault.
+          pseudoinverse mixer reallocates thrust. Wind gusts raise the residual without latching a
+          false motor fault.
         </p>
       </section>
 
@@ -72,7 +74,7 @@ export function ControlPanel({
                 max={100}
                 value={Math.round(efficiency * 100)}
                 onChange={(event) => onRotorEfficiency(index, Number(event.target.value) / 100)}
-                className="w-full accent-[#3ee0c5]"
+                className="h-6 w-full accent-[#3ee0c5]"
               />
             </label>
           ))}
@@ -82,20 +84,34 @@ export function ControlPanel({
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
         <h3 className="mb-3 font-semibold">Wind gusts and turbulence</h3>
         <div className="mb-3 grid grid-cols-3 gap-2">
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onGust('north')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onGust("north")}
+          >
             North gust
           </button>
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onGust('east')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onGust("east")}
+          >
             East gust
           </button>
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onGust('lateral')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onGust("lateral")}
+          >
             Lateral gust
           </button>
         </div>
         <label className="mb-3 block text-sm">
           <div className="mb-1 flex justify-between">
             <span>Wind intensity</span>
-            <span className="font-mono text-xs text-[#9fb0d0]">{telemetry.windIntensity.toFixed(2)}</span>
+            <span className="font-mono text-xs text-[#9fb0d0]">
+              {telemetry.windIntensity.toFixed(2)}
+            </span>
           </div>
           <input
             type="range"
@@ -103,44 +119,60 @@ export function ControlPanel({
             max={160}
             value={Math.round(telemetry.windIntensity * 100)}
             onChange={(event) => onWindIntensity(Number(event.target.value) / 100)}
-            className="w-full accent-[#7dd3fc]"
+            className="h-6 w-full accent-[#7dd3fc]"
           />
         </label>
         <button
           type="button"
           onClick={() => onTurbulence(!telemetry.turbulence)}
-          className={`w-full rounded-lg px-3 py-2 text-sm font-medium ${
-            telemetry.turbulence ? 'bg-[#7dd3fc] text-[#062033]' : 'bg-[#173056]'
+          className={`min-h-11 w-full rounded-lg px-3 py-2 text-sm font-medium ${
+            telemetry.turbulence ? "bg-[#7dd3fc] text-[#062033]" : "bg-[#173056]"
           }`}
         >
-          Turbulence {telemetry.turbulence ? 'ON' : 'OFF'}
+          Turbulence {telemetry.turbulence ? "ON" : "OFF"}
         </button>
       </section>
 
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
         <h3 className="mb-3 font-semibold">Scenario presets</h3>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onPreset('hover')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onPreset("hover")}
+          >
             Normal Hover
           </button>
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onPreset('wind')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onPreset("wind")}
+          >
             Wind Gust Only
           </button>
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onPreset('failure')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onPreset("failure")}
+          >
             Single Rotor Failure
           </button>
-          <button type="button" className="rounded-lg bg-[#173056] px-3 py-2 text-sm" onClick={() => onPreset('wind-failure')}>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            onClick={() => onPreset("wind-failure")}
+          >
             Wind + Rotor Failure
           </button>
         </div>
         <button
           type="button"
           onClick={onReset}
-          className="mt-3 w-full rounded-lg border border-[#3ee0c5] px-3 py-2 text-sm font-semibold text-[#3ee0c5]"
+          className="mt-3 min-h-11 w-full rounded-lg border border-[#3ee0c5] px-3 py-2 text-sm font-semibold text-[#3ee0c5]"
         >
           Reset All
         </button>
       </section>
     </div>
-  )
+  );
 }
