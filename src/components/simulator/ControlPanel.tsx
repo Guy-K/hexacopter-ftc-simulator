@@ -1,4 +1,5 @@
-import type { GustDirection, Telemetry } from "../../sim/types";
+import { PAPER_CASES, PAPER_SCENARIOS, type PaperScenario } from "../../sim/paperScenarios";
+import type { GustDirection, PaperCase, Telemetry } from "../../sim/types";
 
 interface ControlPanelProps {
   telemetry: Telemetry;
@@ -8,7 +9,20 @@ interface ControlPanelProps {
   onRotorEfficiency: (index: number, efficiency: number) => void;
   onGust: (direction: GustDirection) => void;
   onPreset: (preset: "hover" | "wind" | "failure" | "wind-failure") => void;
+  onPaperCase: (paperCase: PaperCase) => void;
   onReset: () => void;
+}
+
+function schedule({ wind, failure }: PaperScenario): string {
+  const events = [
+    wind && { at: wind[0], text: `wind from ${wind[0]} to ${wind[1]} s` },
+    failure !== null && { at: failure, text: `M1 stops at ${failure} s` },
+  ].filter((event) => event !== false && event !== null);
+  const text = events
+    .sort((a, b) => a.at - b.at)
+    .map((event) => event.text)
+    .join(", ");
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
 function healthLabel(efficiency: number): string {
@@ -25,8 +39,11 @@ export function ControlPanel({
   onRotorEfficiency,
   onGust,
   onPreset,
+  onPaperCase,
   onReset,
 }: ControlPanelProps) {
+  const flown = telemetry.paperCase === null ? null : PAPER_SCENARIOS[telemetry.paperCase];
+
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
@@ -172,6 +189,37 @@ export function ControlPanel({
         >
           Reset All
         </button>
+      </section>
+
+      <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
+        <h3 className="font-semibold">Cases from the paper</h3>
+        <p className="mb-3 mt-1 text-sm text-[#b7c6e4]">
+          The four cases the paper simulates, at its times. Each one starts from hover with FTC on.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {PAPER_CASES.map((paperCase) => (
+            <button
+              key={paperCase}
+              type="button"
+              aria-pressed={telemetry.paperCase === paperCase}
+              className={`min-h-11 rounded-lg px-3 py-2 text-sm ${
+                telemetry.paperCase === paperCase ? "bg-[#7dd3fc] text-[#062033]" : "bg-[#173056]"
+              }`}
+              onClick={() => onPaperCase(paperCase)}
+            >
+              {paperCase}. {PAPER_SCENARIOS[paperCase].title}
+            </button>
+          ))}
+        </div>
+        {flown && (
+          <div className="mt-3 text-sm leading-6 text-[#b7c6e4]">
+            <p>
+              <span className="font-mono text-[#e8eefc]">{telemetry.time.toFixed(1)} s</span> ·{" "}
+              {schedule(flown)}
+            </p>
+            <p>In the paper: {flown.expected}</p>
+          </div>
+        )}
       </section>
     </div>
   );

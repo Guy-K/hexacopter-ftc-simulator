@@ -68,6 +68,7 @@ export default function App() {
             onRotorEfficiency={sim.setRotorEfficiency}
             onGust={sim.triggerGust}
             onPreset={sim.applyPreset}
+            onPaperCase={sim.startPaperCase}
             onReset={sim.resetAll}
           />
           <TelemetryPanel telemetry={sim.telemetry} />

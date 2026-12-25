@@ -4,6 +4,9 @@ export type GustDirection = "north" | "east" | "lateral";
 
 export type DiagnosisKind = "nominal" | "wind" | "isolating" | "isolated" | "unstable" | "crash";
 
+/** The simulated cases in the paper, by its own numbers. */
+export type PaperCase = 1 | 2 | 3 | 4;
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -18,6 +21,8 @@ export interface ResidualSample {
 
 export interface Telemetry {
   time: number;
+  /** The paper's case that is being flown, if any. */
+  paperCase: PaperCase | null;
   roll: number;
   pitch: number;
   yaw: number;

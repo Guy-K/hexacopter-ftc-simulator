@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HexacopterSim } from "../sim/simulator";
-import type { GustDirection, Telemetry } from "../sim/types";
+import type { GustDirection, PaperCase, Telemetry } from "../sim/types";
 
 export interface SimulationApi {
   sim: HexacopterSim;
@@ -12,6 +12,7 @@ export interface SimulationApi {
   cycleRotor: (index: number) => void;
   triggerGust: (direction: GustDirection) => void;
   applyPreset: (preset: "hover" | "wind" | "failure" | "wind-failure") => void;
+  startPaperCase: (paperCase: PaperCase) => void;
   resetAll: () => void;
 }
 
@@ -74,6 +75,10 @@ export function useSimulation(): SimulationApi {
     },
     applyPreset: (preset) => {
       sim.applyPreset(preset);
+      setTelemetry(sim.getTelemetry());
+    },
+    startPaperCase: (paperCase) => {
+      sim.startPaperCase(paperCase);
       setTelemetry(sim.getTelemetry());
     },
     resetAll: () => {

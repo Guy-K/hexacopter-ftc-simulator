@@ -38,7 +38,20 @@ import {
   type AllocMatrix,
   type Quat,
 } from "./math";
-import type { DiagnosisKind, GustDirection, RotorHealth, Telemetry, Vec3 } from "./types";
+import {
+  PAPER_SCENARIOS,
+  PAPER_WIND_FORCE,
+  PAPER_WIND_TORQUE,
+  paperWindLevel,
+} from "./paperScenarios";
+import type {
+  DiagnosisKind,
+  GustDirection,
+  PaperCase,
+  RotorHealth,
+  Telemetry,
+  Vec3,
+} from "./types";
 
 const NOMINAL_B = buildNominalAllocation();
 const TORQUE_B = NOMINAL_B.slice(1);
@@ -114,6 +127,8 @@ export class HexacopterSim {
   private turbTorque: Vec3 = { x: 0, y: 0, z: 0 };
   private turbPhase = 0;
   private windMemory = 0;
+  private paperCase: PaperCase | null = null;
+  private paperWind = 0;
 
   constructor() {
     this.reset();
@@ -151,6 +166,8 @@ export class HexacopterSim {
     this.turbTorque = { x: 0, y: 0, z: 0 };
     this.turbPhase = 0;
     this.windMemory = 0;
+    this.paperCase = null;
+    this.paperWind = 0;
     this.turbulence = false;
   }
 
@@ -224,6 +241,13 @@ export class HexacopterSim {
     }
   }
 
+  /** Starts one of the paper's cases from hover, with fault-tolerant control on, as in the paper. */
+  startPaperCase(paperCase: PaperCase): void {
+    this.reset();
+    this.ftcEnabled = true;
+    this.paperCase = paperCase;
+  }
+
   step(dt = DT): void {
     if (this.crashed) {
       this.time += dt;
@@ -231,7 +255,9 @@ export class HexacopterSim {
       return;
     }
 
+    const before = this.time;
     this.time += dt;
+    this.followPaperCase(before);
     this.updateWind(dt);
 
     const euler = quatToEuler(this.quat);
@@ -245,10 +271,11 @@ export class HexacopterSim {
 
   getTelemetry(): Telemetry {
     const euler = quatToEuler(this.quat);
-    const windActive = this.gustTimer > 0 || this.turbulence || this.windMemory > 0;
+    const windActive = this.isWindBlowing() || this.windMemory > 0;
     const diagnosis = this.currentDiagnosis();
     return {
       time: this.time,
+      paperCase: this.paperCase,
       roll: euler.roll,
       pitch: euler.pitch,
       yaw: euler.yaw,
@@ -280,6 +307,16 @@ export class HexacopterSim {
       crashed: this.crashed,
       unstable: this.isUnstable(),
     };
+  }
+
+  private followPaperCase(before: number): void {
+    if (this.paperCase === null) return;
+    const scenario = PAPER_SCENARIOS[this.paperCase];
+    this.paperWind = paperWindLevel(scenario, this.time);
+    // Only at that moment, so that a visitor can still repair the rotor afterwards.
+    if (scenario.failure !== null && before < scenario.failure && this.time >= scenario.failure) {
+      this.setRotorEfficiency(0, FAILED_EFFICIENCY);
+    }
   }
 
   private recoverFromCrash(): void {
@@ -508,8 +545,12 @@ export class HexacopterSim {
     }
   }
 
+  private isWindBlowing(): boolean {
+    return this.gustTimer > 0 || this.turbulence || this.paperWind > 0;
+  }
+
   private updateDiagnosis(): void {
-    if (this.gustTimer > 0 || this.turbulence) {
+    if (this.isWindBlowing()) {
       this.windMemory = Math.max(this.windMemory, 0.8);
     } else {
       this.windMemory = Math.max(0, this.windMemory - DT);
@@ -526,7 +567,7 @@ export class HexacopterSim {
     ) {
       return "isolating";
     }
-    if (this.detectionFlag || this.windMemory > 0 || this.gustTimer > 0 || this.turbulence) {
+    if (this.detectionFlag || this.windMemory > 0 || this.isWindBlowing()) {
       return "wind";
     }
     return "nominal";
@@ -580,7 +621,7 @@ export class HexacopterSim {
   }
 
   private currentWindTorque(): Vec3 {
-    return add(this.gustTorque, this.turbTorque);
+    return add(add(this.gustTorque, this.turbTorque), scale(PAPER_WIND_TORQUE, this.paperWind));
   }
 
   private currentWindForce(): Vec3 {
@@ -591,7 +632,7 @@ export class HexacopterSim {
           z: 0,
         }
       : { x: 0, y: 0, z: 0 };
-    return add(this.gustForce, turbForce);
+    return add(add(this.gustForce, turbForce), scale(PAPER_WIND_FORCE, this.paperWind));
   }
 
   private currentWindVector(): Vec3 {

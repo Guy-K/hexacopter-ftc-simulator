@@ -99,6 +99,43 @@ describe("the simulator page", () => {
   });
 });
 
+describe("the cases from the paper", () => {
+  it("fly at the paper's times and say what to expect", () => {
+    render(<SimulatorApp />);
+    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "2. Failure, no wind" }));
+
+    expect(screen.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "FTC ON" })).toBeInTheDocument();
+    expect(screen.getByText(/M1 stops at 3 s\./)).toBeInTheDocument();
+    play(2.5);
+    expect(screen.getByLabelText(/^M1/)).toHaveValue("100");
+    play(2);
+    expect(screen.getByLabelText(/^M1/)).toHaveValue("0");
+    expect(screen.getByText(/^Fault Isolated: Rotor M1/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
+    expect(screen.queryByText(/In the paper:/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["3. Failure, then wind", "M1 stops at 3 s, wind from 15 to 30 s."],
+    ["4. Wind, then failure", "Wind from 3 to 30 s, M1 stops at 15 s."],
+  ])("%s lists its events in order", (name, events) => {
+    render(<SimulatorApp />);
+
+    fireEvent.click(screen.getByRole("button", { name }));
+
+    expect(
+      screen.getByText((_, element) => element?.textContent === `0.0 s · ${events}`),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("the animation loop", () => {
   it("runs in real time, and skips ahead no more than 50 ms after a pause", () => {
     const { result, unmount } = renderHook(() => useSimulation());
@@ -132,6 +169,7 @@ describe("the control panel", () => {
         onRotorEfficiency={ignore}
         onGust={ignore}
         onPreset={onPreset}
+        onPaperCase={ignore}
         onReset={ignore}
       />,
     );
