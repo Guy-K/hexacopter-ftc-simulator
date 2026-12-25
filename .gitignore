@@ -10,6 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
+reports
+.stryker-tmp
+playwright-report
+test-results
 .output
 .vinxi
 .tanstack/**

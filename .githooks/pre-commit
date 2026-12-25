@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fails the commit if there are lint or formatting problems. Fix with: bun run format.
+# Enable once per clone: git config core.hooksPath .githooks
+if [ ! -d node_modules ]; then
+  echo "The linter is not installed. Run bun install and commit again."
+  exit 1
+fi
+bun run --silent lint || {
+  echo "Lint failed. Run bun run format, fix what is left, and commit again."
+  exit 1
+}

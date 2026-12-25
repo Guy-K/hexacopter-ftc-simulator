@@ -9,6 +9,14 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      // Generated files, and the tests themselves.
+      exclude: ["src/components/ui/**", "src/routeTree.gen.ts", "src/test/**"],
+      reporter: ["text", "html"],
+      thresholds: { lines: 80, branches: 70 },
+    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
