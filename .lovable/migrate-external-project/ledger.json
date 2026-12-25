@@ -1,0 +1,19 @@
+{
+  "source": "uploaded Cursor repository archive",
+  "capabilities": [
+    {
+      "capability": "Runnable simulator code",
+      "source": "guy-kapteijns-hexacopter-ftc-simulator-114471a.tar.gz",
+      "outcome": "Archive contains only README.md (59 bytes), no implementation",
+      "status": "blocked",
+      "next_action": "User provides the actual implementation or approves creating a new simulator"
+    },
+    {
+      "capability": "Source data, authentication, providers and assets",
+      "source": "Archive inspection",
+      "outcome": "No implementation files supplied; capabilities cannot be determined",
+      "status": "unknown",
+      "next_action": "Inspect actual implementation when supplied"
+    }
+  ]
+}
