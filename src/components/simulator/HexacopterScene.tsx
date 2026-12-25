@@ -1,6 +1,7 @@
 import { Billboard, OrbitControls, Text } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import labelFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff?url";
+import { Suspense, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { ROTOR_ANGLES, ROTOR_COLORS, ROTOR_SPIN } from "../../sim/constants";
 import type { HexacopterSim } from "../../sim/simulator";
@@ -110,18 +111,23 @@ function Rotor({
         <ringGeometry args={[0.09, 0.17, 28]} />
         <meshBasicMaterial color={color} transparent opacity={0.4} side={THREE.DoubleSide} />
       </mesh>
-      <Billboard position={[0, 0, 0.24]}>
-        <Text
-          fontSize={0.09}
-          color={color}
-          anchorX="center"
-          anchorY="middle"
-          outlineWidth={0.008}
-          outlineColor="#07101d"
-        >
-          {`M${index + 1}`}
-        </Text>
-      </Billboard>
+      {/* Text waits for its font. Without Suspense here the whole page is hidden meanwhile, and
+          without a font of its own it asks a CDN, which leaves the page blank when that fails. */}
+      <Suspense fallback={null}>
+        <Billboard position={[0, 0, 0.24]}>
+          <Text
+            font={labelFont}
+            fontSize={0.09}
+            color={color}
+            anchorX="center"
+            anchorY="middle"
+            outlineWidth={0.008}
+            outlineColor="#07101d"
+          >
+            {`M${index + 1}`}
+          </Text>
+        </Billboard>
+      </Suspense>
     </group>
   );
 }

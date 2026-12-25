@@ -28,7 +28,7 @@ export default function App() {
             href="https://doi.org/10.17979/ja-cea.2026.47.13880"
             target="_blank"
             rel="noreferrer"
-            className="text-sm text-[#7dd3fc] underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center text-sm text-[#7dd3fc] underline-offset-4 hover:underline"
           >
             DOI: 10.17979/ja-cea.2026.47.13880
           </a>

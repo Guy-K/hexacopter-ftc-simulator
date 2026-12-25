@@ -40,8 +40,8 @@ export function ControlPanel({
           <button
             type="button"
             onClick={() => onFtc(!telemetry.ftcEnabled)}
-            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
-              telemetry.ftcEnabled ? "bg-[#3ee0c5] text-[#06211c]" : "bg-[#ff5d73] text-white"
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
+              telemetry.ftcEnabled ? "bg-[#3ee0c5] text-[#06211c]" : "bg-[#ff5d73] text-[#2b0a10]"
             }`}
           >
             FTC {telemetry.ftcEnabled ? "ON" : "OFF"}
@@ -74,7 +74,7 @@ export function ControlPanel({
                 max={100}
                 value={Math.round(efficiency * 100)}
                 onChange={(event) => onRotorEfficiency(index, Number(event.target.value) / 100)}
-                className="w-full accent-[#3ee0c5]"
+                className="h-6 w-full accent-[#3ee0c5]"
               />
             </label>
           ))}
@@ -86,21 +86,21 @@ export function ControlPanel({
         <div className="mb-3 grid grid-cols-3 gap-2">
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onGust("north")}
           >
             North gust
           </button>
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onGust("east")}
           >
             East gust
           </button>
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onGust("lateral")}
           >
             Lateral gust
@@ -119,13 +119,13 @@ export function ControlPanel({
             max={160}
             value={Math.round(telemetry.windIntensity * 100)}
             onChange={(event) => onWindIntensity(Number(event.target.value) / 100)}
-            className="w-full accent-[#7dd3fc]"
+            className="h-6 w-full accent-[#7dd3fc]"
           />
         </label>
         <button
           type="button"
           onClick={() => onTurbulence(!telemetry.turbulence)}
-          className={`w-full rounded-lg px-3 py-2 text-sm font-medium ${
+          className={`min-h-11 w-full rounded-lg px-3 py-2 text-sm font-medium ${
             telemetry.turbulence ? "bg-[#7dd3fc] text-[#062033]" : "bg-[#173056]"
           }`}
         >
@@ -138,28 +138,28 @@ export function ControlPanel({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onPreset("hover")}
           >
             Normal Hover
           </button>
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onPreset("wind")}
           >
             Wind Gust Only
           </button>
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onPreset("failure")}
           >
             Single Rotor Failure
           </button>
           <button
             type="button"
-            className="rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
             onClick={() => onPreset("wind-failure")}
           >
             Wind + Rotor Failure
@@ -168,7 +168,7 @@ export function ControlPanel({
         <button
           type="button"
           onClick={onReset}
-          className="mt-3 w-full rounded-lg border border-[#3ee0c5] px-3 py-2 text-sm font-semibold text-[#3ee0c5]"
+          className="mt-3 min-h-11 w-full rounded-lg border border-[#3ee0c5] px-3 py-2 text-sm font-semibold text-[#3ee0c5]"
         >
           Reset All
         </button>
