@@ -51,6 +51,7 @@ describe("a rotor that stops", () => {
   });
 
   it("is latched once it has been the suspect for the published number of samples", () => {
+    // §4.1: N_bloq = 150 consecutive samples with ε̂ above ε_min bloq.
     run(1);
     sim.setRotorEfficiency(0, 0);
 
@@ -62,10 +63,11 @@ describe("a rotor that stops", () => {
     expect(sim.getTelemetry().persistence[0]).toBe(1);
   });
 
-  it("never has its estimated loss lowered after it was isolated", () => {
+  it("never has its estimated loss lowered after the latch", () => {
     run(1);
     sim.setRotorEfficiency(0, 0);
-    timeUntil((t) => t.isolatedRotor === 0, 1);
+    // Article eq. (15): the anti-reduction barrier starts once the latch is set.
+    timeUntil((t) => t.latched[0] === true, 3);
     let previous = 0;
 
     run(5, (t) => {
@@ -129,11 +131,12 @@ describe("the comparison with fault-tolerant control off", () => {
       sim.setFtcEnabled(enabled);
       run(1);
       sim.setRotorEfficiency(0, 0);
-      const { roll, pitch, altitude, rotorCommand, isolatedRotor } = run(0.3);
+      const { roll, pitch, altitude, rotorCommand, isolatedRotor } = run(0.15);
       return { roll, pitch, altitude, rotorCommand, isolatedRotor };
     };
 
     // Until the rotor is isolated there is nothing to reallocate.
+    // Isolation waits for ALIGN_SAMPLES, so 0.15 s is still before that.
     expect(fly(false).isolatedRotor).toBeNull();
     expect(fly(false)).toEqual(fly(true));
   });

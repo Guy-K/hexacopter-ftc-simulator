@@ -50,6 +50,7 @@ export default function App() {
               <div>
                 <h2 className="text-lg font-semibold">Directional residual vector</h2>
                 <p className="text-sm text-[#9fb0d0]">
+                  {/* Residual r of eq. (10), drawn against the signatures of eq. (12). */}
                   The white arrow is the live residual. A motor fault holds it on one M1–M6 ray;
                   wind makes it wander without a persistent alignment.
                 </p>

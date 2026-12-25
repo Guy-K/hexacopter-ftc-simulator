@@ -5,7 +5,7 @@ import { PAPER_SCENARIOS, PAPER_WIND_TORQUE, paperWindLevel } from "@/sim/paperS
 import { HexacopterSim } from "@/sim/simulator";
 import type { PaperCase, Telemetry } from "@/sim/types";
 
-/** Flies a case for the 45 s that the paper plots. */
+/** Flies a §4.2 case for the 45 s that the paper plots. */
 function fly(paperCase: PaperCase): Telemetry[] {
   const sim = new HexacopterSim();
   sim.setFtcEnabled(false);

@@ -194,6 +194,7 @@ export function ControlPanel({
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
         <h3 className="font-semibold">Cases from the paper</h3>
         <p className="mb-3 mt-1 text-sm text-[#b7c6e4]">
+          {/* Section 4.2 event times. The article does not publish the wind. */}
           The four cases the paper simulates, at its times. Each one starts from hover with FTC on.
         </p>
         <div className="grid grid-cols-2 gap-2">

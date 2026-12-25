@@ -41,6 +41,7 @@ export function TelemetryPanel({ telemetry }: TelemetryPanelProps) {
     <div className="space-y-4">
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
         <div className="mb-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {/* Cosines are eq. (13). The latch badge is the §3.2 persistence test. */}
           <h3 className="font-semibold">Direction-cosine isolation</h3>
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${

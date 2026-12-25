@@ -7,6 +7,13 @@ interface ResidualChartProps {
   telemetry: Telemetry;
 }
 
+/**
+ * Draws the geometric test of article §3.2.
+ * The six rays are the arm signatures τ_i of eq. (12), projected onto
+ * the roll-pitch plane. The white arrow is the residual r of eq. (10).
+ * A rotor fault holds r on one ray; unstructured wind, §2.3, makes it wander.
+ * The label E∥ is the projected residual norm of eq. (11).
+ */
 export function ResidualChart({ telemetry }: ResidualChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const trailRef = useRef<Array<{ x: number; y: number }>>([]);
