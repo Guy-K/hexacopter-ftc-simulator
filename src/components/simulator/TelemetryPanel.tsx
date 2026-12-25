@@ -40,7 +40,7 @@ export function TelemetryPanel({ telemetry }: TelemetryPanelProps) {
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-semibold">Direction-cosine isolation</h3>
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -110,9 +110,9 @@ export function TelemetryPanel({ telemetry }: TelemetryPanelProps) {
           ['Pitch', deg(telemetry.pitch)],
           ['Altitude', `${telemetry.altitude.toFixed(2)} m`],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-[#243656] bg-[#0e1628] px-3 py-3">
-            <p className="text-xs uppercase tracking-[0.16em] text-[#8aa0c8]">{label}</p>
-            <p className="mt-1 font-mono text-lg">{value}</p>
+          <div key={label} className="min-w-0 rounded-xl border border-[#243656] bg-[#0e1628] px-2 py-3 sm:px-3">
+            <p className="text-[10px] uppercase tracking-[0.08em] text-[#8aa0c8] sm:text-xs sm:tracking-[0.16em]">{label}</p>
+            <p className="mt-1 font-mono text-base sm:text-lg">{value}</p>
           </div>
         ))}
       </section>

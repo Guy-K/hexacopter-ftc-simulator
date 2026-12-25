@@ -36,9 +36,9 @@ export default function App() {
       </header>
 
       <main className="mx-auto grid max-w-[1600px] gap-4 px-4 py-4 md:px-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.8fr)]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <DiagnosisBanner telemetry={sim.telemetry} />
-          <div className="h-[560px]">
+          <div className="h-[360px] sm:h-[460px] md:h-[560px]">
             <HexacopterScene
               sim={sim.sim}
               telemetry={sim.telemetry}
@@ -59,7 +59,7 @@ export default function App() {
           </section>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <ControlPanel
             telemetry={sim.telemetry}
             onFtc={sim.setFtcEnabled}

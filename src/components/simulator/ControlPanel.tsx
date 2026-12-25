@@ -30,15 +30,15 @@ export function ControlPanel({
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
+        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.18em] text-[#8aa0c8]">Fault-tolerant control</p>
             <h2 className="text-lg font-semibold">Observer, isolation, reallocation</h2>
           </div>
           <button
             type="button"
             onClick={() => onFtc(!telemetry.ftcEnabled)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
               telemetry.ftcEnabled ? 'bg-[#3ee0c5] text-[#06211c]' : 'bg-[#ff5d73] text-white'
             }`}
           >
@@ -53,7 +53,7 @@ export function ControlPanel({
       </section>
 
       <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <h3 className="font-semibold">Rotor efficiency</h3>
           <span className="text-xs text-[#8aa0c8]">Click a 3D rotor or use the sliders</span>
         </div>

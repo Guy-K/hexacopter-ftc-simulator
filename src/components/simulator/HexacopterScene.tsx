@@ -256,7 +256,7 @@ function SceneContents({ sim, onCycleRotor }: SceneProps) {
 
 export function HexacopterScene({ sim, telemetry, onCycleRotor }: SceneProps) {
   return (
-    <div className="relative h-full min-h-[420px] overflow-hidden rounded-2xl border border-[#243656] bg-[#070b14]">
+    <div className="relative h-full overflow-hidden rounded-2xl border border-[#243656] bg-[#070b14]">
       <Canvas
         camera={{ position: [2.15, -2.45, 2.05], fov: 40, near: 0.1, far: 40, up: [0, 0, 1] }}
         onCreated={({ camera }) => {
@@ -266,8 +266,9 @@ export function HexacopterScene({ sim, telemetry, onCycleRotor }: SceneProps) {
       >
         <SceneContents sim={sim} telemetry={telemetry} onCycleRotor={onCycleRotor} />
       </Canvas>
-      <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-[#07101dcc] px-3 py-2 text-xs text-[#c5d4f0]">
-        Drag to orbit · scroll to zoom · click a rotor to cycle healthy → 50% → failed
+      <div className="pointer-events-none absolute left-3 right-3 top-8 rounded-lg bg-[#07101dcc] px-3 py-2 text-xs text-[#c5d4f0] sm:right-32 sm:top-3">
+        <span className="sm:hidden">Drag to orbit · pinch to zoom · tap a rotor to cycle healthy → 50% → failed</span>
+        <span className="hidden sm:inline">Drag to orbit · scroll to zoom · click a rotor to cycle healthy → 50% → failed</span>
       </div>
       <div className="pointer-events-none absolute bottom-3 left-3 flex gap-2 text-[11px]">
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#3ee0c5]">Healthy</span>
