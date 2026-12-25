@@ -23,7 +23,7 @@ The model, the fault diagnosis and the reallocation follow this paper:
 
 > P. Otálora, M. Gil-Martínez, J. Rico-Azagra, S. Nájera and C. Elvira, "Control tolerante a fallos de actuadores en hexacópteros mediante análisis direccional de residuos en presencia de perturbaciones externas" (Actuator Fault-Tolerant Control in Hexacopters Based on Directional Residual Analysis Under External Disturbances), _Jornadas de Automática_, no. 47, 2026. [doi:10.17979/ja-cea.2026.47.13880](https://doi.org/10.17979/ja-cea.2026.47.13880). Published under CC BY-NC-SA 4.0.
 
-The simulator is written in TypeScript. Its code was imported from an earlier repository by the same owner, so its first history is not here.
+It is an educational simulation modelled on the paper's control architecture, not a port of the authors' code. The four-step diagnosis (observer, direction cosines, latch, reallocation) comes from the paper, and so do the vehicle, observer and latch values in the first table below. The rigid-body physics is written for this project in TypeScript, and the controller gains and the wind are chosen so that the behaviour is easy to follow in a browser. The code was imported from an earlier repository by the same owner, so its first history is not here.
 
 ### How it works
 
