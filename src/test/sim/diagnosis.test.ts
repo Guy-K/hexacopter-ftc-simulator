@@ -122,6 +122,45 @@ describe("a rotor that stops", () => {
   });
 });
 
+describe("the comparison with fault-tolerant control off", () => {
+  it("does not weaken the controller: the first moments are the same either way", () => {
+    const fly = (enabled: boolean) => {
+      sim = new HexacopterSim();
+      sim.setFtcEnabled(enabled);
+      run(1);
+      sim.setRotorEfficiency(0, 0);
+      const { roll, pitch, altitude, rotorCommand, isolatedRotor } = run(0.3);
+      return { roll, pitch, altitude, rotorCommand, isolatedRotor };
+    };
+
+    // Until the rotor is isolated there is nothing to reallocate.
+    expect(fly(false).isolatedRotor).toBeNull();
+    expect(fly(false)).toEqual(fly(true));
+  });
+
+  it.each([0, 1, 2, 3])("stays in the air but sinks without rotor index %i", (rotor) => {
+    sim.setFtcEnabled(false);
+    run(1);
+    sim.setRotorEfficiency(rotor, 0);
+
+    const t = run(15);
+
+    expect(t.crashed).toBe(false);
+    expect(t.altitude).toBeLessThan(HOVER_ALTITUDE - 0.2);
+  });
+});
+
+it.each([{ rates: { x: 0, y: 0, z: 1 } }, { rates: { x: 0, y: 1, z: 2 } }])(
+  "a turn the observer expects leaves almost no residual: $rates",
+  ({ rates }) => {
+    Object.assign(sim, { rates: { ...rates }, observerRates: { ...rates } });
+
+    sim.step();
+
+    expect(sim.getTelemetry().residualNorm).toBeLessThan(0.1);
+  },
+);
+
 describe("a rotor that loses part of its thrust", () => {
   it("is missed at 20% loss and found at 30%", () => {
     run(1);
@@ -168,6 +207,28 @@ describe("wind", () => {
       expect(t.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
     },
   );
+
+  it.each([0.75, 0.85, 1, 1.3, 1.6])(
+    "turbulence at intensity %d is not taken for a fault",
+    (intensity) => {
+      sim.setWindIntensity(intensity);
+      sim.setTurbulence(true);
+
+      run(40, (t) => expect(t.isolatedRotor).toBeNull());
+    },
+  );
+
+  it.each(ROTORS)("a stopped rotor is still found in strong turbulence (index %i)", (rotor) => {
+    sim.setWindIntensity(1.6);
+    sim.setTurbulence(true);
+    run(1);
+    sim.setRotorEfficiency(rotor, 0);
+
+    const t = run(6);
+
+    expect(t.isolatedRotor).toBe(rotor);
+    expect(t.crashed).toBe(false);
+  });
 
   it("raises the residual more when it is stronger", () => {
     const peak = (intensity: number) => {

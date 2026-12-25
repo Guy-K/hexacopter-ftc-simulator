@@ -15,7 +15,7 @@ It runs entirely in the browser: [open the simulator](https://hexacopter-flight-
 
 The page shows the diagnosis, the residual as an arrow against the six rotor directions, the direction cosine and estimated loss for each rotor, the thrust each rotor is asked for and gives, and the attitude and altitude.
 
-A good first run: press **Single Rotor Failure** and watch the arrow settle on M1. Then press **FTC ON** to switch it off, and press the preset again.
+A good first run: press **Single Rotor Failure** and watch the arrow settle on M1. Then press **Reset All**, press **FTC ON** to switch it off, and set M5 to 0%: the vehicle crashes. With FTC on it survives the same failure.
 
 ## What it is based on
 
@@ -54,15 +54,15 @@ The constants are in [`src/sim/constants.ts`](src/sim/constants.ts), and a test 
 
 The paper gives no number for the first two, does not describe the next three, and does not have the last two.
 
-| What                                             | Value here                                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| How closely the residual must match a rotor      | direction cosine of at least 0.94                                                     |
-| Smoothing of the estimated loss                  | 0.22 per sample                                                                       |
-| When a rotor counts as isolated                  | 24 samples as the suspect, before the 150-sample latch                                |
-| Wind                                             | three fixed gust directions that fade over 1.8 s, and turbulence made of sine waves   |
-| Controller gains, drag and the 6.8 N rotor limit | see `simulator.ts` and `constants.ts`                                                 |
-| Position hold                                    | the vehicle returns to the centre after a disturbance                                 |
-| Repair                                           | setting a rotor to 95% or more clears its fault; the paper treats faults as permanent |
+| What                                             | Value here                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| How closely the residual must match a rotor      | direction cosine of at least 0.94                                                                                   |
+| Smoothing of the estimated loss                  | 0.22 per sample                                                                                                     |
+| When a rotor counts as isolated                  | when its estimated loss, added up over the samples as the suspect, reaches 18. This is before the 150-sample latch. |
+| Wind                                             | three fixed gust directions that fade over 1.8 s, and turbulence made of sine waves                                 |
+| Controller gains, drag and the 6.8 N rotor limit | see `simulator.ts` and `constants.ts`                                                                               |
+| Position hold                                    | the vehicle returns to the centre after a disturbance                                                               |
+| Repair                                           | setting a rotor to 95% or more clears its fault; the paper treats faults as permanent                               |
 
 ## Run it
 
@@ -118,12 +118,11 @@ This project is connected to [Lovable](https://lovable.dev/projects/6d01b281-f4c
 
 These were measured by running `src/sim/` directly.
 
-- **Strong turbulence is mistaken for a failed rotor.** At the default wind intensity of 0.70 turbulence is told apart correctly. At 0.75 a healthy rotor is isolated after about half a minute, and from 0.80 up within 2 seconds. The false fault stays until Reset All or a preset.
-- **The three gusts were aimed between the rotor directions**, so they never look like a fault. A gust of default strength whose residual lies exactly along a rotor's direction is taken for a fault in under half a second.
-- **FTC off is made harder than it needs to be.** With FTC off and a rotor degraded, the controller's roll and pitch torques are also cut to 58%. Without that cut, losing M5 or M6 still ends in a crash, but the vehicle stays in the air after losing any one of M1 to M4. The comparison between FTC on and off therefore overstates the benefit.
-- **The residual has two signs reversed.** The gyroscopic and yaw drag terms are added where the paper's equation, and the simulator's own observer, call for the opposite. A steady yaw of 1 rad/s gives a residual of about 0.83 N·m instead of about 0.04. Correcting it barely changes the scenarios above.
+- **Some strong wind is still mistaken for a failed rotor.** Turbulence alone is told apart at every intensity. Repeated gusts on top of turbulence can isolate a healthy rotor from an intensity of about 0.85; the default is 0.70. The false fault stays until Reset All or a preset.
+- **The three gusts were aimed between the rotor directions**, so on their own they never look like a fault. A gust whose residual lies exactly along a rotor's direction is told apart up to an intensity of 0.90, and taken for a fault from 1.00.
+- **Losing M5 or M6 is harder than losing M1 to M4.** With FTC off, only M5 and M6 end in a crash. After any of the others the vehicle stays up, but tilts by 20° or more and sinks.
 - **Heading is not held after a reallocation.** Only thrust, roll and pitch are kept, so the vehicle turns slowly.
-- **The tilt after a failure is larger than in the paper.** Losing M1 with FTC on peaks at 14.7° of roll here, against 2.2° in the paper.
+- **The tilt after a failure is larger than in the paper.** Losing M1 with FTC on peaks at 18.4° of roll here, against 2.2° in the paper. The worst case, M5, peaks at 31.5°.
 - **Small losses go unnoticed.** A rotor at 80% is not detected; at 70% it is.
 - **One fault at a time.** As in the paper, the method assumes a single failed rotor.
 - The model has no motor lag, sensor noise, rotor gyroscopic effects or ground effect.

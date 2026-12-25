@@ -12,7 +12,11 @@ export const OBSERVER_GAIN = 6;
 export const RESIDUAL_THRESHOLD = 0.15;
 export const LATCH_THRESHOLD = 0.15;
 export const LATCH_SAMPLES = 150;
-export const ISOLATION_SAMPLES = 24;
+/**
+ * How much evidence isolates a rotor. Each sample as the suspect adds the estimated loss, so a
+ * stopped rotor gets there in under half a second, and turbulence moves on before it does.
+ */
+export const ISOLATION_EVIDENCE = 18;
 export const COSINE_THRESHOLD = 0.94;
 export const FILTER_ALPHA = 0.22;
 export const ROTOR_COUNT = 6;
