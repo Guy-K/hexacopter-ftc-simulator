@@ -31,3 +31,5 @@ use the editor.
 
 ## Project architecture
 - Use TanStack Start file-based routing and Tailwind v4 for the web project to preserve the supported deployment stack.
+- The simulator's 3D scene is built on three.js (React Three Fiber) with the `3d-game` skill. Before any change to the scene, its rendering or its performance, small fixes included, read that skill when it is in your skill list. Why: flicker, freezes and lag in a three.js scene have causes that the obvious fix misses.
+- The simulator is imported from the user's original repository: physics in `src/sim`, UI in `src/components/simulator`, loop in `src/hooks/useSimulation.ts`; the `/` route renders it with `ssr: false`. Why: it needs WebGL and a browser animation loop, and the original behaviour must be preserved.
