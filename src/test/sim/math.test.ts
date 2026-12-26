@@ -161,6 +161,18 @@ describe("matrices", () => {
     expect(inverse[0]![0]).toBeCloseTo(0, 10);
   });
 
+  it("keeps the inverse right when rows are swapped for a larger pivot", () => {
+    const allocation = [
+      [0.1, 0],
+      [1, 0.1],
+    ];
+    const wrench = [1.2, -0.4];
+
+    const achieved = matVec(allocation, matVec(pseudoinverseRight(allocation), wrench));
+
+    achieved.forEach((value, i) => expect(value).toBeCloseTo(wrench[i]!, 10));
+  });
+
   it("gives no forces when the matrix cannot be inverted", () => {
     expect(
       pseudoinverseRight([

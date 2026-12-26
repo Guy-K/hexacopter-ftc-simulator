@@ -11,10 +11,10 @@ It runs entirely in the browser: [open the simulator](https://hexacopter-flight-
 - Click a rotor in the scene to cycle it through healthy, 50% and failed, or set any efficiency with its slider.
 - Send a north, east or lateral gust, switch turbulence on, and change the wind intensity.
 - Switch fault-tolerant control (FTC) off and compare the same failure without it.
-- Start from a preset: Normal Hover, Wind Gust Only, Single Rotor Failure, Wind + Rotor Failure.
+- Start from a preset: Normal Hover, Wind Gust Only, Single Rotor Failure, Wind + Rotor Failure. The button of the preset you started stays highlighted until you start a paper case or reset.
 - Fly one of the [four cases the paper simulates](#the-papers-cases).
 
-The page shows the diagnosis, the residual as an arrow against the six rotor directions, the direction cosine and estimated loss for each rotor, the thrust each rotor is asked for and gives, and the attitude and altitude.
+The page shows the diagnosis, the residual as an arrow against the six rotor directions, the direction cosine and estimated loss for each rotor, the thrust each rotor is asked for and gives, and the attitude and altitude. After a crash a notification says how to recover. It appears once for each crash, and goes away when you close it, reset, or repair the rotors.
 
 A good first run: press **Single Rotor Failure** and watch the arrow settle on M1. Then press **Reset All**, press **FTC ON** to switch it off, and set M5 to 0%: the vehicle crashes. With FTC on it survives the same failure.
 
@@ -86,7 +86,7 @@ The order of events and the diagnosis match the paper, but the angles do not. Th
 
 ### Chosen for this simulator
 
-The paper gives no number for the first two, does not describe the next three, and does not have the last two.
+The paper gives no number for the first two, does not describe the next three, and does not have the last three.
 
 | What                                             | Value here                                                                                                                                             |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -113,7 +113,7 @@ Isolation uses the first rule that matches. After 25 aligned samples, a loss abo
 
 ### Test result findings
 
-These findings are from running `src/sim/` and the project checks on this branch. They describe the simulator as it is now.
+These findings are from running `src/sim/` and the project checks. They describe the simulator as it is now.
 
 The automated checks cover lint, types, the unit tests, coverage, the production build, the browser tests, and mutation testing with a 70% gate.
 
@@ -121,7 +121,7 @@ The four paper cases still follow the published order. Case 1 names no rotor, an
 
 A quiet total failure is isolated, and with fault-tolerant control on the vehicle returns to hover. About 0.4 s after M1 stops, its estimated loss passes 0.95 and it is commanded to zero. The estimate then stays at 0.95 and the command at 0 N, before and after the latch.
 
-An earlier version of this branch let that estimate fade before the latch. The stopped rotor was then commanded again, and the isolation could move straight to a healthy rotor. With M1 stopped in turbulence at intensity 1.3, 23 of 400 runs, started at different moments, crashed that way. The same 400 runs now have no crash and never name another rotor. Neither do 960 runs that stop each rotor in turbulence at intensities from 0.70 to 1.60. The tests fly one of the flights that used to go wrong.
+An earlier version let that estimate fade before the latch. The stopped rotor was then commanded again, and the isolation could move straight to a healthy rotor. With M1 stopped in turbulence at intensity 1.3, 23 of 400 runs, started at different moments, crashed that way. The same 400 runs now have no crash and never name another rotor. Neither do 960 runs that stop each rotor in turbulence at intensities from 0.70 to 1.60. The tests fly one of the flights that used to go wrong.
 
 The estimate of a partial loss is not exact. With M1 to M4 at 30% efficiency, a true loss of 0.70, it ends at about 0.60. With M5 or M6 at 30%, it ends at 0.96 and the rotor is cancelled. A rotor at 70% efficiency, a true loss of 0.30, ends near 0.30. M6 at 80% efficiency is isolated after 2.06 s. M1 to M5 at 80% are not isolated.
 
@@ -161,7 +161,7 @@ The build is made for Cloudflare Workers. `scripts/preview.mjs` serves it from p
 | `src/hooks/useSimulation.ts`                   | The loop: steps the simulation 100 times a second and updates the page 24 times a second.                                      |
 | `src/components/simulator/`                    | The page: 3D scene, controls, residual chart and readouts.                                                                     |
 | `src/routes/`, `src/server.ts`, `src/start.ts` | The TanStack Start app around it.                                                                                              |
-| `src/components/ui/`                           | shadcn/ui components from the Lovable template. The simulator does not use them.                                               |
+| `src/components/ui/`                           | shadcn/ui components from the Lovable template. Only `sonner.tsx` is used, for the crash notification.                         |
 | `src/test/`                                    | Unit and component tests. `src/test/sim/` covers `src/sim/`.                                                                   |
 | `e2e/`                                         | Browser tests.                                                                                                                 |
 
@@ -183,7 +183,7 @@ This project is connected to [Lovable](https://lovable.dev/projects/6d01b281-f4c
 | Architecture        | An ESLint rule: `src/sim/` may only import its own files                                                                                                                                                                                                            | `bun run lint`                                                                                                                                  |
 | Browser             | Playwright, on a desktop, a phone and a 320 px screen, against the build and with every other host blocked. Also checks accessibility with axe, sideways scrolling, and controls smaller than 44 px.                                                                | `bun run build`, `bunx playwright install chromium` once, then `bun run e2e`                                                                    |
 | Dependencies        | `bun audit` fails on a known vulnerability of high severity. Dependabot opens weekly updates.                                                                                                                                                                       | `bun run audit`                                                                                                                                 |
-| CI                  | GitHub Actions runs all of the above on a pull request and on a push to `main`. The mutation tests take about 20 minutes, so they have their own workflow, which only runs when `src/sim/`, its tests or their settings change. Dependency updates do not start it. | Open a pull request, or start it by hand.                                                                                                       |
+| CI                  | GitHub Actions runs all of the above on a pull request and on a push to `main`. The mutation tests take 25 to 30 minutes, so they have their own workflow, which only runs when `src/sim/`, its tests or their settings change. Dependency updates do not start it. | Open a pull request, or start it by hand.                                                                                                       |
 
 ## Limitations
 

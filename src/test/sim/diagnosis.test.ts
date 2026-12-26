@@ -250,6 +250,47 @@ describe("a rotor that loses part of its thrust", () => {
     expect(repaired.estimatedLoss[0]).toBe(0);
     expect(run(5).diagnosis).toBe("nominal");
   });
+
+  it.each(ROTORS)("a 30% loss is isolated on rotor index %i", (rotor) => {
+    run(1);
+    sim.setRotorEfficiency(rotor, 0.7);
+    const t = run(4);
+
+    expect(t.isolatedRotor).toBe(rotor);
+    expect(t.estimatedLoss[rotor]).toBeGreaterThan(0.2);
+    expect(t.estimatedLoss[rotor]).toBeLessThan(0.45);
+    expect(t.crashed).toBe(false);
+    expect(t.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
+  });
+});
+
+describe("a gradual rotor fault", () => {
+  it("is isolated while the remaining efficiency is still falling", () => {
+    // Article eq. (7): ε_i(t) = min(ε̄, m_e (t − t_e)). The sliders have no
+    // built-in ramp, so the test applies that loss on each sample.
+    run(1);
+    let isolatedAt: number | null = null;
+    for (let i = 0; i < 800; i += 1) {
+      const elapsed = Math.max(0, sim.getTelemetry().time - 1);
+      sim.setRotorEfficiency(0, Math.max(0, 1 - 0.25 * elapsed));
+      sim.step();
+      const t = sim.getTelemetry();
+      if (isolatedAt === null && t.isolatedRotor !== null) {
+        isolatedAt = t.time;
+        expect(t.isolatedRotor).toBe(0);
+        expect(t.rotorEfficiency[0]).toBeGreaterThan(0.4);
+        expect(t.estimatedLoss[0]).toBeGreaterThan(0.2);
+      }
+    }
+    const end = sim.getTelemetry();
+
+    expect(isolatedAt).not.toBeNull();
+    expect(end.isolatedRotor).toBe(0);
+    expect(end.latched[0]).toBe(true);
+    expect(end.allocationReconfigured).toBe(true);
+    expect(end.crashed).toBe(false);
+    expect(end.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
+  });
 });
 
 describe("wind", () => {
@@ -389,9 +430,24 @@ describe("rotor settings", () => {
     sim.setRotorEfficiency(1, -7);
     sim.setRotorEfficiency(-1, 0);
     sim.setRotorEfficiency(6, 0);
+    sim.cycleRotor(-1);
+    sim.cycleRotor(6);
 
     expect(sim.getTelemetry().rotorEfficiency).toEqual([1, 0, 1, 1, 1, 1]);
   });
+});
+
+it("shows the unstable warning when a rotor is lost with fault-tolerant control off", () => {
+  sim.setFtcEnabled(false);
+  run(1);
+  sim.setRotorEfficiency(1, 0);
+
+  const warned = timeUntil((t) => t.diagnosis === "unstable", 20);
+  expect(warned).not.toBeNull();
+  expect(sim.getTelemetry().diagnosisText).toBe(
+    "Unstable attitude — restore rotors or enable fault-tolerant control",
+  );
+  expect(sim.getTelemetry().unstable).toBe(true);
 });
 
 describe("presets and reset", () => {

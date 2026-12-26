@@ -92,9 +92,8 @@ function diagnosisCopy(
     case "wind":
       return "External Wind Disturbance — No False Trigger";
     case "isolating":
-      return isolatedRotor === null
-        ? "Residual rising — checking directional alignment"
-        : `Aligning with Rotor M${isolatedRotor + 1} — confirming persistence`;
+      // Isolation is reported separately, so this label is only used before a rotor is named.
+      return "Residual rising — checking directional alignment";
     case "isolated":
       return ftcEnabled
         ? `Fault Isolated: Rotor M${(isolatedRotor ?? 0) + 1} — Allocation Reconfigured`
