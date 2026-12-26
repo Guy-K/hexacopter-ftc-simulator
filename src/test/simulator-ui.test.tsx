@@ -8,6 +8,7 @@ import SimulatorApp from "@/components/simulator/SimulatorApp";
 import { DiagnosisBanner, TelemetryPanel } from "@/components/simulator/TelemetryPanel";
 import { useSimulation } from "@/hooks/useSimulation";
 import { HexacopterSim } from "@/sim/simulator";
+import { toast } from "sonner";
 
 // jsdom has no WebGL. The browser tests in e2e/ draw the real scene.
 vi.mock("@/components/simulator/HexacopterScene", () => ({
@@ -50,6 +51,69 @@ function flown(seconds: number, prepare: (sim: HexacopterSim) => void) {
 }
 
 describe("the simulator page", () => {
+  it("highlights only the activated preset and clears it for paper cases and reset", () => {
+    render(<SimulatorApp />);
+    const names = [
+      "Normal Hover",
+      "Wind Gust Only",
+      "Single Rotor Failure",
+      "Wind + Rotor Failure",
+    ];
+    for (const name of names) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      play(0.1);
+      for (const other of names) {
+        expect(screen.getByRole("button", { name: other })).toHaveAttribute(
+          "aria-pressed",
+          String(other === name),
+        );
+      }
+    }
+    fireEvent.click(screen.getByRole("button", { name: "2. Failure, no wind" }));
+    for (const name of names) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Normal Hover" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
+    expect(screen.getByRole("button", { name: "Normal Hover" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("notifies once per crash, dismisses on reset, and notifies for the next crash", () => {
+    const notify = vi.spyOn(toast, "error").mockReturnValue("crash-test");
+    const dismiss = vi.spyOn(toast, "dismiss");
+    render(<SimulatorApp />);
+    expect(notify).not.toHaveBeenCalled();
+    const crash = () => {
+      fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+      fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
+      play(4);
+      expect(screen.getByText("Crash — press Reset All to recover the hover")).toBeInTheDocument();
+    };
+    crash();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      "Hexacopter crashed",
+      expect.objectContaining({
+        description: "Press Reset All to recover the hover.",
+        duration: Infinity,
+        closeButton: true,
+      }),
+    );
+    play(2);
+    expect(notify).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
+    expect(dismiss).toHaveBeenCalledWith("crash-test");
+    fireEvent.click(screen.getByRole("button", { name: "FTC OFF" }));
+    crash();
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
   it("isolates a rotor failed by its slider, and resets", () => {
     render(<SimulatorApp />);
     play(0.5);

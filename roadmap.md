@@ -3,3 +3,6 @@
 - [x] Correct the phone scene proportions, overlapping instructions, and cramped readouts.
 - [x] Verify the updated phone layout and desktop view; all six tests pass.
 - [x] Request publishing of the checked app at https://hexacopter-flight-lab.lovable.app.
+
+- [x] Highlight the activated scenario preset; desktop and phone checks confirm switching and reset.
+- [x] Show one notification per crash; browser recovery check and repeat-crash tests pass.

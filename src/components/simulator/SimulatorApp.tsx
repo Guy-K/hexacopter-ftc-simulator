@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { ControlPanel } from "./ControlPanel";
 import { HexacopterScene } from "./HexacopterScene";
 import { ResidualChart } from "./ResidualChart";
@@ -6,6 +8,28 @@ import { useSimulation } from "../../hooks/useSimulation";
 
 export default function App() {
   const sim = useSimulation();
+  const crashNotified = useRef(false);
+  const crashToast = useRef<string | number | undefined>(undefined);
+
+  useEffect(() => {
+    if (sim.telemetry.crashed && !crashNotified.current) {
+      crashToast.current = toast.error("Hexacopter crashed", {
+        description: "Press Reset All to recover the hover.",
+        duration: Infinity,
+        closeButton: true,
+      });
+    } else if (!sim.telemetry.crashed && crashNotified.current) {
+      toast.dismiss(crashToast.current);
+    }
+    crashNotified.current = sim.telemetry.crashed;
+  }, [sim.telemetry.crashed]);
+
+  useEffect(
+    () => () => {
+      if (crashToast.current !== undefined) toast.dismiss(crashToast.current);
+    },
+    [],
+  );
 
   return (
     <div className="min-h-screen bg-[#070b14] text-[#e8eefc]">
@@ -62,6 +86,7 @@ export default function App() {
         <div className="min-w-0 space-y-4">
           <ControlPanel
             telemetry={sim.telemetry}
+            activePreset={sim.activePreset}
             onFtc={sim.setFtcEnabled}
             onTurbulence={sim.setTurbulence}
             onWindIntensity={sim.setWindIntensity}

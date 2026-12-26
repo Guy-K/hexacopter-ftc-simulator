@@ -1,8 +1,10 @@
 import { PAPER_CASES, PAPER_SCENARIOS, type PaperScenario } from "../../sim/paperScenarios";
 import type { GustDirection, PaperCase, Telemetry } from "../../sim/types";
+import type { ScenarioPreset } from "../../hooks/useSimulation";
 
 interface ControlPanelProps {
   telemetry: Telemetry;
+  activePreset?: ScenarioPreset | null;
   onFtc: (enabled: boolean) => void;
   onTurbulence: (enabled: boolean) => void;
   onWindIntensity: (intensity: number) => void;
@@ -33,6 +35,7 @@ function healthLabel(efficiency: number): string {
 
 export function ControlPanel({
   telemetry,
+  activePreset = null,
   onFtc,
   onTurbulence,
   onWindIntensity,
@@ -155,28 +158,32 @@ export function ControlPanel({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activePreset === "hover"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onPreset("hover")}
           >
             Normal Hover
           </button>
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activePreset === "wind"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onPreset("wind")}
           >
             Wind Gust Only
           </button>
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activePreset === "failure"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onPreset("failure")}
           >
             Single Rotor Failure
           </button>
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activePreset === "wind-failure"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onPreset("wind-failure")}
           >
             Wind + Rotor Failure

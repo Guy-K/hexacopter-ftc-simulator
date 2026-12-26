@@ -2,16 +2,19 @@ import { useEffect, useState } from "react";
 import { HexacopterSim } from "../sim/simulator";
 import type { GustDirection, PaperCase, Telemetry } from "../sim/types";
 
+export type ScenarioPreset = "hover" | "wind" | "failure" | "wind-failure";
+
 export interface SimulationApi {
   sim: HexacopterSim;
   telemetry: Telemetry;
+  activePreset: ScenarioPreset | null;
   setFtcEnabled: (enabled: boolean) => void;
   setTurbulence: (enabled: boolean) => void;
   setWindIntensity: (intensity: number) => void;
   setRotorEfficiency: (index: number, efficiency: number) => void;
   cycleRotor: (index: number) => void;
   triggerGust: (direction: GustDirection) => void;
-  applyPreset: (preset: "hover" | "wind" | "failure" | "wind-failure") => void;
+  applyPreset: (preset: ScenarioPreset) => void;
   startPaperCase: (paperCase: PaperCase) => void;
   resetAll: () => void;
 }
@@ -19,6 +22,7 @@ export interface SimulationApi {
 export function useSimulation(): SimulationApi {
   const [sim] = useState(() => new HexacopterSim());
   const [telemetry, setTelemetry] = useState<Telemetry>(() => sim.getTelemetry());
+  const [activePreset, setActivePreset] = useState<ScenarioPreset | null>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -49,6 +53,7 @@ export function useSimulation(): SimulationApi {
   return {
     sim,
     telemetry,
+    activePreset,
     setFtcEnabled: (enabled) => {
       sim.setFtcEnabled(enabled);
       setTelemetry(sim.getTelemetry());
@@ -75,15 +80,18 @@ export function useSimulation(): SimulationApi {
     },
     applyPreset: (preset) => {
       sim.applyPreset(preset);
+      setActivePreset(preset);
       setTelemetry(sim.getTelemetry());
     },
     startPaperCase: (paperCase) => {
       sim.startPaperCase(paperCase);
+      setActivePreset(null);
       setTelemetry(sim.getTelemetry());
     },
     resetAll: () => {
       const ftc = sim.ftcEnabled;
       sim.reset();
+      setActivePreset(null);
       sim.setFtcEnabled(ftc);
       setTelemetry(sim.getTelemetry());
     },
