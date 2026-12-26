@@ -93,6 +93,33 @@ describe("a rotor that stops", () => {
     expect(sim.getTelemetry().persistence[0]).toBe(1);
   });
 
+  it.each(ROTORS)("is not commanded again once it is cancelled: rotor index %i", (rotor) => {
+    run(1);
+    sim.setRotorEfficiency(rotor, 0);
+    // The estimate then has to survive the 1.5 s before the latch on its own.
+    expect(timeUntil((t) => t.rotorCommand[rotor] === 0, 1)).not.toBeNull();
+
+    run(4, (t) => {
+      expect(t.rotorCommand[rotor]).toBe(0);
+      expect(t.isolatedRotor).toBe(rotor);
+    });
+  });
+
+  it("does not pass the blame to a healthy rotor in strong turbulence", () => {
+    sim.setWindIntensity(1.3);
+    sim.setTurbulence(true);
+    // A moment at which M2 looked like the failed rotor, and the vehicle crashed.
+    run(2.15);
+    sim.setRotorEfficiency(0, 0);
+
+    const t = run(6, ({ isolatedRotor }) => {
+      expect([null, 0]).toContain(isolatedRotor);
+    });
+
+    expect(t.isolatedRotor).toBe(0);
+    expect(t.crashed).toBe(false);
+  });
+
   it("never has its estimated loss lowered after the latch", () => {
     run(1);
     sim.setRotorEfficiency(0, 0);
@@ -226,6 +253,24 @@ describe("a rotor that loses part of its thrust", () => {
 });
 
 describe("wind", () => {
+  it("releases a false fault before it can blame another rotor", () => {
+    sim.setWindIntensity(1);
+    sim.setTurbulence(true);
+    run(3.74);
+    const blamed: (number | null)[] = [null];
+
+    for (let gust = 0; gust < 13; gust += 1) {
+      sim.triggerGust(GUSTS[(gust + 1) % GUSTS.length]!);
+      run(1.2, ({ isolatedRotor }) => {
+        if (isolatedRotor !== blamed.at(-1)) blamed.push(isolatedRotor);
+      });
+    }
+
+    // These gusts do cause a false fault, and it clears each time.
+    expect(blamed.some((rotor) => rotor !== null)).toBe(true);
+    expect(blamed.every((rotor, i) => (i % 2 === 0) === (rotor === null))).toBe(true);
+  });
+
   it.each(GUSTS.flatMap((gust) => [0.15, 0.7, 1.6].map((intensity) => ({ gust, intensity }))))(
     "a $gust gust at intensity $intensity is not taken for a fault",
     ({ gust, intensity }) => {

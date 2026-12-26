@@ -700,20 +700,31 @@ export class HexacopterSim {
         if (this.rotorCommand[i]! > 0.05) this.lastFaultForce[i] = this.rotorCommand[i]!;
         const force =
           this.rotorCommand[i]! > 1e-4 ? this.rotorCommand[i]! : this.lastFaultForce[i]!;
-        if (force > 1e-4) {
-          // Eq. (14): ε_inst = |r · B_torque,fault| / (‖B_torque,fault‖² F_s,fault).
-          // After a cancelled rotor is commanded to zero, the last requested
-          // force keeps the denominator defined.
-          instant = clamp(Math.abs(dot(this.residual, col)) / (dot(col, col) * force), 0, 1);
-        }
+        // Eq. (14): ε_inst = |r · B_torque,fault| / (‖B_torque,fault‖² F_s,fault).
+        // The residual lags behind the command. When the reallocation lowers
+        // the command, dividing by it directly would overstate the loss, so
+        // the denominator does not go below the hover force. The article has
+        // no such floor.
+        const hoverForce = (MASS * GRAVITY) / ROTOR_COUNT;
+        instant = clamp(
+          Math.abs(dot(this.residual, col)) / (dot(col, col) * Math.max(force, hoverForce)),
+          0,
+          1,
+        );
       }
       // §3.2 filter: ε̄_i(k) = (1 − α) ε̂_i(k − 1) + α ε_inst,i(k).
       const filtered = (1 - FILTER_ALPHA) * this.estimatedLoss[i]! + FILTER_ALPHA * instant;
       // Eq. (15): before the latch, ε̂ follows the filter. After the latch,
       // the anti-reduction barrier allows the estimate to rise and not to fall.
-      this.estimatedLoss[i] = this.latched[i]
-        ? Math.max(this.estimatedLoss[i]!, filtered)
-        : filtered;
+      // A cancelled rotor is commanded to zero, so it adds nothing to τ_n,esp
+      // and the residual says nothing about it. Its estimate is kept, or it
+      // would fade and the stopped rotor would be commanded again.
+      const cancelled = this.isolatedRotor === i && this.rotorCommand[i]! <= 1e-4;
+      if (this.latched[i]) {
+        this.estimatedLoss[i] = Math.max(this.estimatedLoss[i]!, filtered);
+      } else if (!cancelled) {
+        this.estimatedLoss[i] = filtered;
+      }
 
       if (!this.latched[i]) {
         // §3.2 and §4.1: count consecutive samples with ε̂_i > ε_min bloq.
@@ -748,18 +759,15 @@ export class HexacopterSim {
       this.isolatedRotor = latchedIndex;
     } else if (this.isolatedRotor === null && this.candidateRotor !== null && alignedLongEnough) {
       this.isolatedRotor = this.candidateRotor;
-    }
-
-    if (this.latched.some(Boolean)) {
-      this.isolatedRotor = this.latched.findIndex(Boolean);
     } else if (
       this.isolatedRotor !== null &&
       this.estimatedLoss[this.isolatedRotor]! <= LATCH_THRESHOLD &&
       this.candidateRotor !== this.isolatedRotor
     ) {
       // Before the latch, eq. (15) still lets the estimate fall. A motor
-      // loss that drops back under ε_min bloq releases the isolation.
-      this.isolatedRotor = this.candidateRotor;
+      // loss that drops back under ε_min bloq releases the isolation. Another
+      // rotor must complete its own hold before it can be isolated.
+      this.isolatedRotor = null;
     }
   }
 
