@@ -52,6 +52,8 @@ test("without fault-tolerant control the same failure is not survived", async ({
   await expect(page.getByText("Crash — press Reset All to recover the hover")).toBeVisible();
   await expect(page.getByText("Hexacopter crashed")).toBeVisible();
   await expect(page.getByText("Press Reset All to recover the hover.")).toBeVisible();
+  // The notice fades in, and until it has, its text is too faint for the contrast check.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCSS("opacity", "1");
   await expectUsablePage(page);
 
   await page.getByRole("button", { name: "Reset All" }).click();
