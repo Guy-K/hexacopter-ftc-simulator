@@ -53,6 +53,16 @@ describe("the server", () => {
 
     expect(await response.text()).toContain("This page didn't load");
   });
+
+  it("leaves a 500 JSON body alone when it is not the swallowed framework error", async () => {
+    const broken = new Response("{", {
+      status: 500,
+      headers: { "content-type": "application/json" },
+    });
+    handler.fetch.mockResolvedValueOnce(broken);
+
+    expect(await server.fetch(request, {}, {})).toBe(broken);
+  });
 });
 
 describe("error capture", () => {
@@ -77,6 +87,15 @@ describe("error capture", () => {
     console.error(error);
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5_001);
     expect(consumeLastCapturedError()).toBeUndefined();
+  });
+
+  it("records an unhandled rejection", () => {
+    const reason = new Error("rejected");
+    window.dispatchEvent(
+      new PromiseRejectionEvent("unhandledrejection", { promise: Promise.resolve(), reason }),
+    );
+
+    expect(consumeLastCapturedError()).toBe(reason);
   });
 });
 
