@@ -34,6 +34,7 @@ export function useSimulation(): SimulationApi {
       const elapsed = Math.min(0.05, (now - last) / 1000);
       last = now;
       accumulator += elapsed;
+      // Article §4.1: control, the observer, and the FDD supervisor run at Δt = 0.01 s.
       while (accumulator >= 0.01) {
         sim.step(0.01);
         accumulator -= 0.01;

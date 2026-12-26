@@ -45,12 +45,43 @@ describe("a rotor that stops", () => {
     expect(t.diagnosisText).toBe(`Fault Isolated: Rotor M${rotor + 1} — Allocation Reconfigured`);
     expect(t.estimatedLoss[rotor]).toBeGreaterThan(0.85);
     expect(t.rotorThrust[rotor]).toBe(0);
+    expect(t.rotorCommand[rotor]).toBe(0);
     expect(t.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
     expect(Math.abs(t.roll)).toBeLessThan(0.02);
     expect(Math.abs(t.pitch)).toBeLessThan(0.02);
   });
 
+  it("waits for the aligned hold and a large loss before isolating a stopped rotor", () => {
+    run(1);
+    sim.setRotorEfficiency(0, 0);
+
+    // A total stop isolates on sample 29: the hold reaches ALIGN_SAMPLES and
+    // the filtered loss then rises above ISOLATION_LOSS.
+    for (let i = 0; i < 28; i += 1) sim.step();
+    expect(sim.getTelemetry().isolatedRotor).toBeNull();
+    expect(sim.getTelemetry().diagnosis).toBe("isolating");
+    expect(sim.getTelemetry().diagnosisText).toBe(
+      "Residual rising — checking directional alignment",
+    );
+    sim.step();
+    const isolated = sim.getTelemetry();
+    expect(isolated.isolatedRotor).toBe(0);
+    expect(isolated.estimatedLoss[0]).toBeGreaterThan(0.62);
+  });
+
+  it("waits for the longer hold when a partial loss stays below the isolation loss", () => {
+    run(1);
+    sim.setRotorEfficiency(0, 0.5);
+
+    for (let i = 0; i < 69; i += 1) sim.step();
+    expect(sim.getTelemetry().isolatedRotor).toBeNull();
+    expect(sim.getTelemetry().estimatedLoss[0]).toBeLessThan(0.62);
+    sim.step();
+    expect(sim.getTelemetry().isolatedRotor).toBe(0);
+  });
+
   it("is latched once it has been the suspect for the published number of samples", () => {
+    // §4.1: N_bloq = 150 consecutive samples with ε̂ above ε_min bloq.
     run(1);
     sim.setRotorEfficiency(0, 0);
 
@@ -62,10 +93,38 @@ describe("a rotor that stops", () => {
     expect(sim.getTelemetry().persistence[0]).toBe(1);
   });
 
-  it("never has its estimated loss lowered after it was isolated", () => {
+  it.each(ROTORS)("is not commanded again once it is cancelled: rotor index %i", (rotor) => {
+    run(1);
+    sim.setRotorEfficiency(rotor, 0);
+    // The estimate then has to survive the 1.5 s before the latch on its own.
+    expect(timeUntil((t) => t.rotorCommand[rotor] === 0, 1)).not.toBeNull();
+
+    run(4, (t) => {
+      expect(t.rotorCommand[rotor]).toBe(0);
+      expect(t.isolatedRotor).toBe(rotor);
+    });
+  });
+
+  it("does not pass the blame to a healthy rotor in strong turbulence", () => {
+    sim.setWindIntensity(1.3);
+    sim.setTurbulence(true);
+    // A moment at which M2 looked like the failed rotor, and the vehicle crashed.
+    run(2.15);
+    sim.setRotorEfficiency(0, 0);
+
+    const t = run(6, ({ isolatedRotor }) => {
+      expect([null, 0]).toContain(isolatedRotor);
+    });
+
+    expect(t.isolatedRotor).toBe(0);
+    expect(t.crashed).toBe(false);
+  });
+
+  it("never has its estimated loss lowered after the latch", () => {
     run(1);
     sim.setRotorEfficiency(0, 0);
-    timeUntil((t) => t.isolatedRotor === 0, 1);
+    // Article eq. (15): the anti-reduction barrier starts once the latch is set.
+    timeUntil((t) => t.latched[0] === true, 3);
     let previous = 0;
 
     run(5, (t) => {
@@ -98,7 +157,7 @@ describe("a rotor that stops", () => {
     const later = run(1);
 
     expect(down.diagnosis).toBe("crash");
-    expect(down.diagnosisText).toContain("press Reset All");
+    expect(down.diagnosisText).toBe("Crash — press Reset All to recover the hover");
     expect(later.altitude).toBe(down.altitude);
     expect(later.time).toBeCloseTo(down.time + 1, 6);
   });
@@ -129,11 +188,12 @@ describe("the comparison with fault-tolerant control off", () => {
       sim.setFtcEnabled(enabled);
       run(1);
       sim.setRotorEfficiency(0, 0);
-      const { roll, pitch, altitude, rotorCommand, isolatedRotor } = run(0.3);
+      const { roll, pitch, altitude, rotorCommand, isolatedRotor } = run(0.15);
       return { roll, pitch, altitude, rotorCommand, isolatedRotor };
     };
 
     // Until the rotor is isolated there is nothing to reallocate.
+    // Isolation waits for ALIGN_SAMPLES, so 0.15 s is still before that.
     expect(fly(false).isolatedRotor).toBeNull();
     expect(fly(false)).toEqual(fly(true));
   });
@@ -173,6 +233,8 @@ describe("a rotor that loses part of its thrust", () => {
     expect(t.isolatedRotor).toBe(0);
     expect(t.estimatedLoss[0]).toBeGreaterThan(0.2);
     expect(t.estimatedLoss[0]).toBeLessThan(0.45);
+    expect(Math.max(...t.rotorCommand.slice(1))).toBeGreaterThan(2.9);
+    expect(t.rotorCommand[0]).toBeGreaterThan(2);
   });
 
   it("goes back to nominal when it is repaired", () => {
@@ -191,6 +253,24 @@ describe("a rotor that loses part of its thrust", () => {
 });
 
 describe("wind", () => {
+  it("releases a false fault before it can blame another rotor", () => {
+    sim.setWindIntensity(1);
+    sim.setTurbulence(true);
+    run(3.74);
+    const blamed: (number | null)[] = [null];
+
+    for (let gust = 0; gust < 13; gust += 1) {
+      sim.triggerGust(GUSTS[(gust + 1) % GUSTS.length]!);
+      run(1.2, ({ isolatedRotor }) => {
+        if (isolatedRotor !== blamed.at(-1)) blamed.push(isolatedRotor);
+      });
+    }
+
+    // These gusts do cause a false fault, and it clears each time.
+    expect(blamed.some((rotor) => rotor !== null)).toBe(true);
+    expect(blamed.every((rotor, i) => (i % 2 === 0) === (rotor === null))).toBe(true);
+  });
+
   it.each(GUSTS.flatMap((gust) => [0.15, 0.7, 1.6].map((intensity) => ({ gust, intensity }))))(
     "a $gust gust at intensity $intensity is not taken for a fault",
     ({ gust, intensity }) => {
@@ -204,6 +284,7 @@ describe("wind", () => {
 
       expect(t.windActive).toBe(false);
       expect(t.diagnosis).toBe("nominal");
+      expect(t.diagnosisText).toBe("Nominal");
       expect(t.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
     },
   );

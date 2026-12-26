@@ -3,6 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import labelFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff?url";
 import { Suspense, useMemo, useRef } from "react";
 import * as THREE from "three";
+// Rotor angles and spin follow article §2.1 and the allocation of eq. (4).
 import { ROTOR_ANGLES, ROTOR_COLORS, ROTOR_SPIN } from "../../sim/constants";
 import type { HexacopterSim } from "../../sim/simulator";
 import type { Telemetry } from "../../sim/types";

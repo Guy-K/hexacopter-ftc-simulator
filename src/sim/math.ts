@@ -1,4 +1,12 @@
-import { ARM_LENGTH, ROTOR_ANGLES, ROTOR_SPIN, YAW_RATIO } from "./constants";
+/**
+ * Linear algebra for the source article.
+ * Otálora et al., Jornadas de Automática, No. 47, 2026.
+ * DOI: 10.17979/ja-cea.2026.47.13880
+ *
+ * `buildNominalAllocation` is eqs. (3)–(4). `torqueSignature` is eq. (12).
+ * `pseudoinverseRight` is the Moore–Penrose operator used in eqs. (8), (11), and (17).
+ */
+import { ARM_LENGTH, INERTIA, ROTOR_ANGLES, ROTOR_SPIN, YAW_RATIO } from "./constants";
 import type { Vec3 } from "./types";
 
 export function clamp(value: number, min: number, max: number): number {
@@ -118,6 +126,11 @@ function invertSquare(m: AllocMatrix): AllocMatrix | null {
   return inv;
 }
 
+/**
+ * Moore–Penrose right pseudoinverse B⁺ = Bᵀ (B Bᵀ)⁻¹.
+ * The article uses this operator for the nominal mix of eq. (8),
+ * the residual projection of eq. (11), and the reconfigured mix of eq. (17).
+ */
 export function pseudoinverseRight(b: AllocMatrix): AllocMatrix {
   const bt = transpose(b);
   const gram = matMul(b, bt);
@@ -128,10 +141,17 @@ export function pseudoinverseRight(b: AllocMatrix): AllocMatrix {
   return matMul(bt, inv);
 }
 
+/**
+ * Nominal allocation matrix B_n of article eqs. (3)–(4).
+ * Rows are collective force u_f and the three body torques τ_ctrl.
+ * Column i uses arm length l, rotor angle γ_i, and yaw coefficient
+ * c_i K_t / K_f, with the force command already in newtons.
+ */
 export function buildNominalAllocation(): AllocMatrix {
   const b = zeros(4, 6);
   for (let i = 0; i < 6; i += 1) {
     const gamma = ROTOR_ANGLES[i];
+    // Eq. (4): thrust row, then roll and pitch arms, then yaw.
     b[0]![i] = 1;
     b[1]![i] = ARM_LENGTH * Math.sin(gamma!);
     b[2]![i] = -ARM_LENGTH * Math.cos(gamma!);
@@ -140,6 +160,11 @@ export function buildNominalAllocation(): AllocMatrix {
   return b;
 }
 
+/**
+ * Structural fault signature of article eq. (12):
+ * τ_i = B_torque,i F_s,i, the torque ray of rotor i at the commanded force.
+ * Direction cosines in eq. (13) compare the residual with this ray.
+ */
 export function torqueSignature(bTorque: AllocMatrix, rotor: number, force: number): Vec3 {
   return {
     x: bTorque[0]![rotor]! * force,
@@ -148,6 +173,11 @@ export function torqueSignature(bTorque: AllocMatrix, rotor: number, force: numb
   };
 }
 
+/**
+ * Unit direction of the same arm signature used by the residual chart.
+ * It is the roll-pitch-yaw direction of eq. (12) at unit force, scaled
+ * so the chart can draw the six rays of §3.2 without a live command.
+ */
 export function geometricSignature(rotor: number): Vec3 {
   const gamma = ROTOR_ANGLES[rotor];
   return {
@@ -231,18 +261,20 @@ function quatMul(a: Quat, b: Quat): Quat {
   };
 }
 
+/** Body angular momentum JΩ used by the gyroscopic term −Ω × (JΩ) in article eq. (2). */
 export function inertiaTimes(rates: Vec3): Vec3 {
   return {
-    x: 0.065 * rates.x,
-    y: 0.065 * rates.y,
-    z: 0.12 * rates.z,
+    x: INERTIA.x * rates.x,
+    y: INERTIA.y * rates.y,
+    z: INERTIA.z * rates.z,
   };
 }
 
+/** J⁻¹ applied to a torque. The observer of article eq. (9) uses this map. */
 export function inertiaInvTimes(torque: Vec3): Vec3 {
   return {
-    x: torque.x / 0.065,
-    y: torque.y / 0.065,
-    z: torque.z / 0.12,
+    x: torque.x / INERTIA.x,
+    y: torque.y / INERTIA.y,
+    z: torque.z / INERTIA.z,
   };
 }

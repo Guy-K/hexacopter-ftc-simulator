@@ -49,6 +49,9 @@ describe("parameters taken from the paper", () => {
     expect(constants.RESIDUAL_THRESHOLD).toBe(0.15);
     expect(constants.LATCH_THRESHOLD).toBe(0.15);
     expect(constants.LATCH_SAMPLES).toBe(150);
+    expect(constants.ALIGN_SAMPLES).toBe(25);
+    expect(constants.ALIGN_HOLD_SAMPLES).toBe(60);
+    expect(constants.ISOLATION_LOSS).toBe(0.62);
   });
 
   it("builds the published allocation matrix", () => {
