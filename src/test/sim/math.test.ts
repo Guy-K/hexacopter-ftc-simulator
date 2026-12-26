@@ -161,7 +161,7 @@ describe("matrices", () => {
     expect(inverse[0]![0]).toBeCloseTo(0, 10);
   });
 
-  it("swaps rows when the Gram pivot is smaller than a later entry", () => {
+  it("keeps the inverse right when rows are swapped for a larger pivot", () => {
     const allocation = [
       [0.1, 0],
       [1, 0.1],

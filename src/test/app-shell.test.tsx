@@ -45,10 +45,17 @@ describe("page helpers", () => {
   });
 
   it("reports a phone-width viewport as mobile", () => {
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    vi.stubGlobal("innerWidth", 390);
 
     const { result } = renderHook(() => useIsMobile());
 
     expect(result.current).toBe(true);
+  });
+
+  it("does not report a desktop-width viewport as mobile", () => {
+    const { result } = renderHook(() => useIsMobile());
+
+    expect(window.innerWidth).toBe(1024);
+    expect(result.current).toBe(false);
   });
 });
