@@ -17,14 +17,6 @@ export default function App() {
         description: "Press Reset All to recover the hover.",
         duration: Infinity,
         closeButton: true,
-        // The colours of the crash banner, because the library's red on pink is hard to read.
-        // Its own close button is 20 px, too small to tap.
-        classNames: {
-          toast: "border-[#ff5d73]! bg-[#3a1420]! pr-14! text-[#ffd0d7]!",
-          description: "text-[#ffd0d7]!",
-          closeButton:
-            "left-auto! right-1! top-1/2! size-11! -translate-y-1/2! transform-none! border-0! bg-transparent! text-[#ffd0d7]! [&>svg]:size-5",
-        },
       });
     } else if (!sim.telemetry.crashed && crashNotified.current) {
       toast.dismiss(crashToast.current);
@@ -96,6 +88,7 @@ export default function App() {
           <ControlPanel
             telemetry={sim.telemetry}
             activePreset={sim.activePreset}
+            activeGust={sim.activeGust}
             onFtc={sim.setFtcEnabled}
             onTurbulence={sim.setTurbulence}
             onWindIntensity={sim.setWindIntensity}

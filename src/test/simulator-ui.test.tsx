@@ -51,6 +51,59 @@ function flown(seconds: number, prepare: (sim: HexacopterSim) => void) {
 }
 
 describe("the simulator page", () => {
+  it("highlights each gust direction exclusively and clears when the pulse expires", () => {
+    render(<SimulatorApp />);
+    const names = ["North gust", "East gust", "Lateral gust"];
+    for (const name of names) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      for (const other of names) {
+        expect(screen.getByRole("button", { name: other })).toHaveAttribute(
+          "aria-pressed",
+          String(other === name),
+        );
+      }
+      expect(screen.getByText("External Wind Disturbance — No False Trigger")).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Turbulence OFF" }));
+    play(1.5);
+    expect(screen.getByRole("button", { name: "Lateral gust" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    play(0.4);
+    for (const name of names) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+    }
+    expect(screen.getByRole("button", { name: "Turbulence ON" })).toBeInTheDocument();
+  });
+
+  it.each(["Reset All", "Normal Hover", "Wind Gust Only", "1. Wind, no failure"])(
+    "%s clears manual gust selection",
+    (name) => {
+      render(<SimulatorApp />);
+      fireEvent.click(screen.getByRole("button", { name: "East gust" }));
+      expect(screen.getByRole("button", { name: "East gust" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(screen.getByRole("button", { name }));
+      for (const gust of ["North gust", "East gust", "Lateral gust"]) {
+        expect(screen.getByRole("button", { name: gust })).toHaveAttribute("aria-pressed", "false");
+      }
+    },
+  );
+
+  it("retriggering the same gust restarts its selection duration", () => {
+    const { result } = renderHook(() => useSimulation());
+    act(() => result.current.triggerGust("north"));
+    play(1.5);
+    act(() => result.current.triggerGust("north"));
+    play(0.5);
+    expect(result.current.activeGust).toBe("north");
+    play(1.4);
+    expect(result.current.activeGust).toBeNull();
+  });
+
   it("highlights only the activated preset and clears it for paper cases and reset", () => {
     render(<SimulatorApp />);
     const names = [
@@ -58,6 +111,12 @@ describe("the simulator page", () => {
       "Wind Gust Only",
       "Single Rotor Failure",
       "Wind + Rotor Failure",
+    ];
+    const paper = [
+      "1. Wind, no failure",
+      "2. Failure, no wind",
+      "3. Failure, then wind",
+      "4. Wind, then failure",
     ];
     for (const name of names) {
       fireEvent.click(screen.getByRole("button", { name }));
@@ -68,18 +127,37 @@ describe("the simulator page", () => {
           String(other === name),
         );
       }
+      for (const other of paper) {
+        expect(screen.getByRole("button", { name: other })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
+      }
     }
     fireEvent.click(screen.getByRole("button", { name: "2. Failure, no wind" }));
     for (const name of names) {
       expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
     }
+    expect(screen.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "4. Wind, then failure" }));
+    expect(screen.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "4. Wind, then failure" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Normal Hover" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
     expect(screen.getByRole("button", { name: "Normal Hover" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
-    expect(screen.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "4. Wind, then failure" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -112,6 +190,40 @@ describe("the simulator page", () => {
     fireEvent.click(screen.getByRole("button", { name: "FTC OFF" }));
     crash();
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("dismisses the crash notice when every rotor is repaired, then notifies again", () => {
+    const notify = vi.spyOn(toast, "error").mockReturnValue("crash-repair");
+    const dismiss = vi.spyOn(toast, "dismiss");
+    render(<SimulatorApp />);
+    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+    fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
+    play(4);
+    expect(notify).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "100" } });
+    play(0.2);
+    expect(
+      screen.queryByText("Crash — press Reset All to recover the hover"),
+    ).not.toBeInTheDocument();
+    expect(dismiss).toHaveBeenCalledWith("crash-repair");
+
+    fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
+    play(4);
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("dismisses a crash toast when the page unmounts", () => {
+    vi.spyOn(toast, "error").mockReturnValue("crash-unmount");
+    const dismiss = vi.spyOn(toast, "dismiss");
+    const { unmount } = render(<SimulatorApp />);
+    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+    fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
+    play(4);
+
+    unmount();
+
+    expect(dismiss).toHaveBeenCalledWith("crash-unmount");
   });
 
   it("isolates a rotor failed by its slider, and resets", () => {
@@ -213,6 +325,22 @@ describe("the animation loop", () => {
     unmount();
     expect(frames).toHaveLength(0);
   });
+
+  it("keeps the active preset until a paper case or reset clears it", () => {
+    const { result } = renderHook(() => useSimulation());
+
+    expect(result.current.activePreset).toBeNull();
+    act(() => result.current.applyPreset("wind-failure"));
+    expect(result.current.activePreset).toBe("wind-failure");
+    act(() => result.current.applyPreset("hover"));
+    expect(result.current.activePreset).toBe("hover");
+    act(() => result.current.startPaperCase(3));
+    expect(result.current.activePreset).toBeNull();
+    act(() => result.current.applyPreset("failure"));
+    expect(result.current.activePreset).toBe("failure");
+    act(() => result.current.resetAll());
+    expect(result.current.activePreset).toBeNull();
+  });
 });
 
 describe("the control panel", () => {
@@ -241,6 +369,55 @@ describe("the control panel", () => {
     await userEvent.click(screen.getByRole("button", { name }));
 
     expect(onPreset).toHaveBeenCalledExactlyOnceWith(preset);
+  });
+
+  it.each(["East gust", "Lateral gust"] as const)("the button %s sends that gust", async (name) => {
+    const onGust = vi.fn();
+    const ignore = () => {};
+    render(
+      <ControlPanel
+        telemetry={new HexacopterSim().getTelemetry()}
+        onFtc={ignore}
+        onTurbulence={ignore}
+        onWindIntensity={ignore}
+        onRotorEfficiency={ignore}
+        onGust={onGust}
+        onPreset={ignore}
+        onPaperCase={ignore}
+        onReset={ignore}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name }));
+
+    expect(onGust).toHaveBeenCalledExactlyOnceWith(name === "East gust" ? "east" : "lateral");
+  });
+
+  it("marks the active preset as pressed", () => {
+    const ignore = () => {};
+    render(
+      <ControlPanel
+        telemetry={new HexacopterSim().getTelemetry()}
+        activePreset="failure"
+        onFtc={ignore}
+        onTurbulence={ignore}
+        onWindIntensity={ignore}
+        onRotorEfficiency={ignore}
+        onGust={ignore}
+        onPreset={ignore}
+        onPaperCase={ignore}
+        onReset={ignore}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Single Rotor Failure" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Normal Hover" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });
 
@@ -320,5 +497,12 @@ describe("the residual chart", () => {
     const [x, y] = lines[8]!;
     expect(Math.abs(x - 200)).toBeLessThan(5);
     expect(y).toBeLessThan(150);
+  });
+
+  it("draws nothing when the canvas has no 2D context", () => {
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null);
+    const t = flown(0.2, () => {});
+
+    expect(() => render(<ResidualChart telemetry={t} />)).not.toThrow();
   });
 });

@@ -50,6 +50,55 @@ test("without fault-tolerant control the same failure is not survived", async ({
   await page.getByLabel(/^M5/).fill("0");
 
   await expect(page.getByText("Crash — press Reset All to recover the hover")).toBeVisible();
+  await expect(page.getByText("Hexacopter crashed")).toBeVisible();
+  await expect(page.getByText("Press Reset All to recover the hover.")).toBeVisible();
+  await expectUsablePage(page);
+
+  await page.getByRole("button", { name: "Reset All" }).click();
+  await expect(page.getByText("Hexacopter crashed")).toBeHidden();
+  await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
+});
+
+test("the crash notice can be closed, and its button covers nothing", async ({ page }) => {
+  await page.getByRole("button", { name: "FTC ON" }).click();
+  await page.getByLabel(/^M5/).fill("0");
+  const notice = page.locator("[data-sonner-toast]");
+  const close = page.getByRole("button", { name: "Close toast" });
+  await expect(close).toBeVisible();
+
+  const button = (await close.boundingBox())!;
+  for (const part of [notice.locator("[data-icon]"), notice.locator("[data-content]")]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(button.x);
+  }
+
+  await close.click();
+  await expect(notice).toBeHidden();
+  // The vehicle is still down, and that must not bring the notice back.
+  await page.waitForTimeout(1_000);
+  await expect(notice).toBeHidden();
+  await expect(page.getByText("Crash — press Reset All to recover the hover")).toBeVisible();
+});
+
+test("highlights the active scenario preset until reset", async ({ page }) => {
+  const hover = page.getByRole("button", { name: "Normal Hover" });
+  const failure = page.getByRole("button", { name: "Single Rotor Failure" });
+
+  await expect(hover).toHaveAttribute("aria-pressed", "false");
+  await failure.click();
+  await expect(failure).toHaveAttribute("aria-pressed", "true");
+  await expect(hover).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "2. Failure, no wind" }).click();
+  await expect(failure).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Reset All" }).click();
+  await expect(page.getByRole("button", { name: "2. Failure, no wind" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expectUsablePage(page);
 });
 
