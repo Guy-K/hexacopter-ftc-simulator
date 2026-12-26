@@ -32,8 +32,8 @@ It is an educational simulation modelled on the paper's control architecture, no
 2. An observer predicts how the vehicle should turn if every rotor gave what it was asked for.
 3. The difference between that and the measured rates is the residual, a torque. When a rotor loses thrust, the residual points along that rotor's own direction.
 4. The rotor whose direction is closest to the residual becomes the suspect, if the two are nearly parallel. Wind can make the residual just as large, but it is not expected to stay on one rotor's direction.
-5. If the suspect stays aligned, the rotor is isolated. Its estimated loss is latched after 150 samples and can then only rise.
-6. That rotor's column in the allocation matrix is scaled by one minus the estimated loss, and the forces are worked out again.
+5. If the suspect stays aligned, the rotor is isolated. A large estimated loss can isolate after 25 aligned samples. A smaller loss waits for 60 aligned samples. The estimated loss is latched after 150 samples and can then only rise.
+6. That rotor's column in the allocation matrix is scaled by one minus the estimated loss, and the forces are worked out again. Before the latch, that estimate can still fall, and a cancelled rotor can be commanded again. The [test result findings](#test-result-findings) record what that does in flight.
 
 ### Mapping the code to the article
 
@@ -53,7 +53,7 @@ Source comments cite the article section and equation implemented by each block.
 | §3.3, eqs. (16)–(17) | Reconfigure only the failed column, `B_r(:, i) = B_n(:, i) (1 − ε̂_i)`, then allocate with `B_r⁺`. The abstract’s aim is lateral-longitudinal stability.                                                                                                   | `currentAllocationMatrix` and `allocate`. The column scale is exactly `1 − ε̂`. The full wrench is used when that mix still delivers thrust, roll, and pitch. After M5 or M6 fails, the four-row mix saturates, so thrust, roll, and pitch are allocated first and yaw is corrected only in their nullspace. Once the column is cancelled, that rotor is commanded to zero so the residual does not keep a phantom torque. After an M1 failure the healthy thrusts settle between 1.47 N and 4.41 N.                                       |
 | §4.1                 | `m = 1.5 kg`, `g = 9.81 m/s²`, `l = 0.25 m`, `J = diag(0.065, 0.065, 0.12)`, `K_f = 1.2×10⁻⁵`, `K_t = 3.0×10⁻⁷`, `Δt = 0.01 s`, `ε_thresh = 0.15`, `ε_min bloq = 0.15`, `N_bloq = 150`, `λ = 6`.                                                          | The same numbers in `constants.ts`. The loop in [`src/hooks/useSimulation.ts`](src/hooks/useSimulation.ts) steps at 0.01 s.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | §4.2, Cases 1–4      | Case 1: wind on `[3, 30] s`, no fault, pitch about `±1.2°`. Case 2: M1 stops at 3 s, `ε̂_1` reaches 1 within 5 s, roll about `−2.2°`. Case 3: the latch holds the diagnosis through later wind. Case 4: isolation waits until the wind ends at 30 s.       | The **Cases from the paper** buttons run these four timelines. Measured here: Case 1 estimates stay at zero and the tilt peaks at 6.7°. Case 2 isolates M1 at 3.29 s, `ε̂_1` reaches 1, and roll peaks at 14.0°. Case 3 keeps the M1 latch through the later wind. Case 4 isolates M1 at 30.65 s; the tilt peaks at 19.6°.                                                                                                                                                                                                                 |
-| §4.3 and §5          | Geometric isolation rejects unstructured wind. The latch and anti-reduction barrier keep a diagnosis through a later gust. If wind is already present when the fault starts, isolation can wait until the residual is free to realign.                    | Default gusts and turbulence at intensity 0.70 do not isolate a healthy rotor. Case 3 keeps M1 latched through the later wind. Case 4 waits until the wind ends before isolating M1.                                                                                                                                                                                                                                                                                                                                                      |
+| §4.3 and §5          | Geometric isolation rejects unstructured wind. The latch and anti-reduction barrier keep a diagnosis through a later gust. If wind is already present when the fault starts, isolation can wait until the residual is free to realign.                    | Turbulence alone does not isolate a healthy rotor in the runs recorded below. Repeated gusts on top of turbulence can still name a healthy rotor, including at the default intensity 0.70. Case 3 keeps M1 latched through the later wind. Case 4 waits until the wind ends before isolating M1.                                                                                                                                                                                                                                          |
 
 ### From the paper
 
@@ -97,6 +97,53 @@ The paper gives no number for the first two, does not describe the next three, a
 | Controller gains, drag and the 6.8 N rotor limit | see `simulator.ts` and `constants.ts`                                                                                                                  |
 | Position hold                                    | the vehicle returns to the centre after a disturbance                                                                                                  |
 | Repair                                           | setting a rotor to 95% or more clears its fault; the paper treats faults as permanent                                                                  |
+| Unstable warning                                 | tilt above 0.48 rad (27.5°), or altitude below 0.7 m                                                                                                   |
+
+### The three isolation constants
+
+The paper isolates a rotor when the residual stays aligned with that rotor's signature. It does not publish how many samples count as sustained, or a loss level that separates a fault from wind. This simulator uses three constants for that decision. None of them is a value from the paper. The 150-sample latch remains the paper's irreversibility test.
+
+| Constant             | Value              | What it does                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ALIGN_SAMPLES`      | 25 samples, 0.25 s | The residual must stay aligned with the same rotor for this many samples before isolation can start. The paper's §2.3 asks for sustained collinearity and gives no sample count. Twenty-five samples is long enough that the built-in gusts, aimed between the rotor signatures, do not isolate a healthy rotor.                                                                        |
+| `ISOLATION_LOSS`     | 0.62               | If the aligned hold has reached 25 samples and the estimated loss is already above this value, the rotor is isolated. A stopped rotor reaches this estimate inside that shorter hold, so the failure is isolated in time to recover in still air. The number was placed above the loss that turbulence alone produced while staying aligned, and below the estimate of a stopped rotor. |
+| `ALIGN_HOLD_SAMPLES` | 60 samples, 0.60 s | If the estimated loss is still at or below 0.62, isolation waits for this longer hold. A partial loss stays aligned and is isolated on this path. The longer hold is there because the turbulence in this demo can stay aligned for tens of samples while the estimated loss stays modest.                                                                                              |
+
+Isolation uses the first rule that matches. After 25 aligned samples, a loss above 0.62 isolates the rotor. Otherwise the same alignment must last 60 samples. Before the 150-sample latch, an estimate that falls back to 0.15 or below releases the isolation.
+
+### Test result findings
+
+These findings are from running `src/sim/` and the project checks on this branch. They describe the simulator as it is now.
+
+The automated checks passed: lint, types, 139 tests, coverage, the production build, the browser tests, and mutation testing. The local mutation score was 71.05%, above the 70% gate, and the GitHub mutation check passed. Those checks do not cover the flights below.
+
+The four paper cases still follow the published order. Case 1 names no rotor, and the tilt peaks at 6.7°. Case 2 isolates M1 at 3.29 s, and roll peaks at 14.0°. Case 3 keeps the M1 latch through the later wind. Case 4 isolates M1 at 30.65 s.
+
+A quiet total failure is isolated, and with fault-tolerant control on the vehicle returns to hover. The loss estimate does not stay there until the latch. With M1 stopped and no wind:
+
+| Time after the stop | Estimated loss | Command to M1            |
+| ------------------- | -------------- | ------------------------ |
+| 0.60 s              | 1.00           | 0 N                      |
+| 0.90 s              | 0.37           | 2.18 N                   |
+| 1.20 s              | 0.99           | 0 N                      |
+| 1.56 s              | 0.43           | 2.33 N                   |
+| 2.00 s              | 1.00           | 0 N, and the latch is on |
+
+Once the estimate passes 0.95, the cancelled rotor is commanded to zero. The residual then fades, and before the latch the estimate fades with it. The column comes back, and the stopped rotor is commanded again. In that flight this happened on 76 samples. After the latch, the estimate stays at 1 and the command stays at 0.
+
+That falling estimate can move the isolation onto a healthy rotor. The release step copies the current candidate and does not wait for another alignment hold. With M1 stopped in turbulence at intensity 1.3, 23 of 400 runs, started at different moments, moved the label to M2 when M1's estimate fell to 0.15. All 23 then crashed, about 4.0 to 4.5 s after the failure. The automated tests do not fly this case.
+
+A rotor left at 30% efficiency, a true loss of 0.70, ends with an estimated loss of 1.00. A rotor at 70% efficiency, a true loss of 0.30, ends near 0.31. M6 at 80% efficiency is isolated after 2.06 s. M1 to M5 at 80% are not isolated.
+
+Repairing M1 0.4 s after it stops brings the isolated banner back for 0.17 s, because the alignment hold is not cleared. The banner then returns to nominal by itself.
+
+The unstable warning starts at 27.5°. Case 2 peaks at 14° of roll and never shows that warning. With fault-tolerant control off and M2 stopped, the vehicle tilts to 26° and sinks, and the warning is up for 2.3 s of 20 s.
+
+In turbulence the banner shows "Residual rising — checking directional alignment" on any aligned sample. Over 40 s that state is up 14% of the time at intensity 0.70, with about two diagnosis changes a second, and 57% of the time at intensity 1.6, with about seven changes a second.
+
+After M5 stops, the heading keeps turning: 195° after 20 s, 424° after 30 s, and 822° after 60 s. M6 turns the other way. After M1 to M4 the heading returns to within 0.1°.
+
+A review of this branch also flew 200 gust patterns per intensity, with turbulence and a gust every 0.6 to 2 s. Those runs blamed a healthy rotor 3 times at intensity 0.70, 11 times at 0.80, 34 times at 1.00, and 51 times at 1.10. Two of the 51 false faults at 1.10 stayed latched. A smaller repeat at 0.70, with one gust schedule, found no false isolation, so the 3-in-200 result depends on when the gusts arrive.
 
 ## Run it
 
@@ -153,10 +200,11 @@ This project is connected to [Lovable](https://lovable.dev/projects/6d01b281-f4c
 These were measured by running `src/sim/` directly.
 
 - **Equation (1) in the PDF prints an extra `1/m`.** That factor is dimensionally inconsistent if `u_f` is a force, so altitude uses `z̈ = −g + (R u_f)_z / m`. The simulator also integrates horizontal motion, which §2.1 does not model.
-- **Some strong wind is still mistaken for a failed rotor.** Turbulence alone is told apart at every intensity. Repeated gusts on top of turbulence isolate a healthy rotor from an intensity of 1.1; the default is 0.70. Before the latch that false fault can still clear when the estimate falls back under 0.15.
+- **A stopped rotor can be commanded again before the latch.** The estimate is allowed to fall until the 150-sample latch. After the cancelled rotor is set to zero, the residual fades and the estimate can fall with it, so the mixer commands that rotor again. In turbulence this can move the isolation onto a healthy rotor and crash the vehicle.
+- **Some wind is still mistaken for a failed rotor.** Turbulence alone did not isolate a healthy rotor in the runs above. Repeated gusts on top of turbulence can, including at the default intensity 0.70. Before the latch that false fault can still clear when the estimate falls back under 0.15.
 - **The three gusts were aimed between the rotor directions**, so on their own they never look like a fault. A gust whose torque lies exactly along a rotor's direction is told apart up to an intensity of 0.80. From 0.85 it is isolated for less than a second, then released before the 150-sample latch.
-- **Losing M5 or M6 is harder than losing M1 to M4.** With FTC off, only M5 and M6 end in a crash. With FTC on, after M1 to M4 the heading returns to within 0.1°. After M5 or M6 the four-row mix saturates, and the heading drifts by about 146°.
-- **The tilt after a failure is larger than in the paper.** Losing M1 with FTC on peaks at 14.0° of roll here, against 2.2° in the paper. The worst case, M5, peaks at 25.3°.
-- **Small losses go unnoticed.** A rotor at 80% is not detected; at 70% it is.
+- **Losing M5 or M6 is harder than losing M1 to M4.** With FTC off, only M5 and M6 end in a crash. With FTC on, after M1 to M4 the heading returns to within 0.1°. After M5 or M6 the four-row mix saturates, and the vehicle keeps turning, about 195° in the first 20 s and about 822° after 60 s.
+- **The tilt after a failure is larger than in the paper.** Losing M1 with FTC on peaks at 14.0° of roll here, against 2.2° in the paper. The worst case, M5, peaks at 25.3°. The unstable warning starts only above 27.5°, so that recovery tilt does not show the warning.
+- **Small losses are uneven.** M1 to M5 at 80% are not isolated. M6 at 80% is isolated after about 2 s. A rotor at 70% is isolated. A rotor left at 30% efficiency is isolated, but its estimated loss ends at 1.00 rather than the true 0.70.
 - **One fault at a time.** As in the paper, the method assumes a single failed rotor.
 - The model has no motor lag, sensor noise, rotor gyroscopic effects or ground effect.
