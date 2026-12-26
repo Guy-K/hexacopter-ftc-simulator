@@ -51,6 +51,59 @@ function flown(seconds: number, prepare: (sim: HexacopterSim) => void) {
 }
 
 describe("the simulator page", () => {
+  it("highlights each gust direction exclusively and clears when the pulse expires", () => {
+    render(<SimulatorApp />);
+    const names = ["North gust", "East gust", "Lateral gust"];
+    for (const name of names) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      for (const other of names) {
+        expect(screen.getByRole("button", { name: other })).toHaveAttribute(
+          "aria-pressed",
+          String(other === name),
+        );
+      }
+      expect(screen.getByText("External Wind Disturbance — No False Trigger")).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Turbulence OFF" }));
+    play(1.5);
+    expect(screen.getByRole("button", { name: "Lateral gust" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    play(0.4);
+    for (const name of names) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+    }
+    expect(screen.getByRole("button", { name: "Turbulence ON" })).toBeInTheDocument();
+  });
+
+  it.each(["Reset All", "Normal Hover", "Wind Gust Only", "1. Wind, no failure"])(
+    "%s clears manual gust selection",
+    (name) => {
+      render(<SimulatorApp />);
+      fireEvent.click(screen.getByRole("button", { name: "East gust" }));
+      expect(screen.getByRole("button", { name: "East gust" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(screen.getByRole("button", { name }));
+      for (const gust of ["North gust", "East gust", "Lateral gust"]) {
+        expect(screen.getByRole("button", { name: gust })).toHaveAttribute("aria-pressed", "false");
+      }
+    },
+  );
+
+  it("retriggering the same gust restarts its selection duration", () => {
+    const { result } = renderHook(() => useSimulation());
+    act(() => result.current.triggerGust("north"));
+    play(1.5);
+    act(() => result.current.triggerGust("north"));
+    play(0.5);
+    expect(result.current.activeGust).toBe("north");
+    play(1.4);
+    expect(result.current.activeGust).toBeNull();
+  });
+
   it("highlights only the activated preset and clears it for paper cases and reset", () => {
     render(<SimulatorApp />);
     const names = [

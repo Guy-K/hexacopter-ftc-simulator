@@ -5,6 +5,7 @@ import type { ScenarioPreset } from "../../hooks/useSimulation";
 interface ControlPanelProps {
   telemetry: Telemetry;
   activePreset?: ScenarioPreset | null;
+  activeGust?: GustDirection | null;
   onFtc: (enabled: boolean) => void;
   onTurbulence: (enabled: boolean) => void;
   onWindIntensity: (intensity: number) => void;
@@ -36,6 +37,7 @@ function healthLabel(efficiency: number): string {
 export function ControlPanel({
   telemetry,
   activePreset = null,
+  activeGust = null,
   onFtc,
   onTurbulence,
   onWindIntensity,
@@ -106,21 +108,24 @@ export function ControlPanel({
         <div className="mb-3 grid grid-cols-3 gap-2">
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activeGust === "north"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onGust("north")}
           >
             North gust
           </button>
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activeGust === "east"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onGust("east")}
           >
             East gust
           </button>
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm"
+            aria-pressed={activeGust === "lateral"}
+            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
             onClick={() => onGust("lateral")}
           >
             Lateral gust

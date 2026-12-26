@@ -88,6 +88,7 @@ export default function App() {
           <ControlPanel
             telemetry={sim.telemetry}
             activePreset={sim.activePreset}
+            activeGust={sim.activeGust}
             onFtc={sim.setFtcEnabled}
             onTurbulence={sim.setTurbulence}
             onWindIntensity={sim.setWindIntensity}

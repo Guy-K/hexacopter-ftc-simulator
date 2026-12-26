@@ -1,9 +1,14 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { realpathSync } from "node:fs";
 
 export default defineConfig({
   plugins: [react()],
+  // Dependencies may be symlinked outside the project in the development sandbox.
+  server: {
+    fs: { allow: [__dirname, realpathSync(path.resolve(__dirname, "node_modules"))] },
+  },
   test: {
     environment: "jsdom",
     globals: true,

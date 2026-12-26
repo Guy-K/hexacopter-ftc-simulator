@@ -8,6 +8,7 @@ export interface SimulationApi {
   sim: HexacopterSim;
   telemetry: Telemetry;
   activePreset: ScenarioPreset | null;
+  activeGust: GustDirection | null;
   setFtcEnabled: (enabled: boolean) => void;
   setTurbulence: (enabled: boolean) => void;
   setWindIntensity: (intensity: number) => void;
@@ -23,6 +24,10 @@ export function useSimulation(): SimulationApi {
   const [sim] = useState(() => new HexacopterSim());
   const [telemetry, setTelemetry] = useState<Telemetry>(() => sim.getTelemetry());
   const [activePreset, setActivePreset] = useState<ScenarioPreset | null>(null);
+  const [gustSelection, setGustSelection] = useState<{
+    direction: GustDirection;
+    endsAt: number;
+  } | null>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -55,6 +60,8 @@ export function useSimulation(): SimulationApi {
     sim,
     telemetry,
     activePreset,
+    activeGust:
+      gustSelection && telemetry.time < gustSelection.endsAt ? gustSelection.direction : null,
     setFtcEnabled: (enabled) => {
       sim.setFtcEnabled(enabled);
       setTelemetry(sim.getTelemetry());
@@ -77,21 +84,26 @@ export function useSimulation(): SimulationApi {
     },
     triggerGust: (direction) => {
       sim.triggerGust(direction);
+      // Match the simulator's 1.8-second pulse, not persistent turbulence or wind memory.
+      setGustSelection({ direction, endsAt: sim.time + 1.8 });
       setTelemetry(sim.getTelemetry());
     },
     applyPreset: (preset) => {
       sim.applyPreset(preset);
+      setGustSelection(null);
       setActivePreset(preset);
       setTelemetry(sim.getTelemetry());
     },
     startPaperCase: (paperCase) => {
       sim.startPaperCase(paperCase);
+      setGustSelection(null);
       setActivePreset(null);
       setTelemetry(sim.getTelemetry());
     },
     resetAll: () => {
       const ftc = sim.ftcEnabled;
       sim.reset();
+      setGustSelection(null);
       setActivePreset(null);
       sim.setFtcEnabled(ftc);
       setTelemetry(sim.getTelemetry());

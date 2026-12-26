@@ -6,3 +6,5 @@
 
 - [x] Highlight the activated scenario preset; desktop and phone checks confirm switching and reset.
 - [x] Show one notification per crash; browser recovery check and repeat-crash tests pass.
+- [x] Fix wind gust selection feedback without changing the wind simulation.
+- [x] Add regression tests for all gust directions, switching, expiry, and reset; verify on phone and desktop (180 tests pass).
