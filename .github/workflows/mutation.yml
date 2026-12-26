@@ -1,4 +1,5 @@
-# Takes much longer than the other checks, so it only runs when the physics code or its tests change.
+# Takes about 20 minutes, so it only runs when the physics code, its tests or its settings change. Not for
+# dependency updates: start it by hand after a major update of Stryker or Vitest.
 name: Mutation testing
 
 on:
@@ -9,14 +10,12 @@ on:
       - "src/test/sim/**"
       - "stryker.config.json"
       - "vitest.sim.config.ts"
-      - "bun.lock"
   pull_request:
     paths:
       - "src/sim/**"
       - "src/test/sim/**"
       - "stryker.config.json"
       - "vitest.sim.config.ts"
-      - "bun.lock"
   workflow_dispatch:
 
 permissions:
