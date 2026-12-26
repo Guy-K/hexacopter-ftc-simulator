@@ -1,7 +1,14 @@
 import { expect, it } from "vitest";
 
 import { DT } from "@/sim/constants";
-import { PAPER_SCENARIOS, PAPER_WIND_TORQUE, paperWindLevel } from "@/sim/paperScenarios";
+import {
+  PAPER_CASES,
+  PAPER_SCENARIOS,
+  PAPER_WIND_FORCE,
+  PAPER_WIND_RAMP,
+  PAPER_WIND_TORQUE,
+  paperWindLevel,
+} from "@/sim/paperScenarios";
 import { HexacopterSim } from "@/sim/simulator";
 import type { PaperCase, Telemetry } from "@/sim/types";
 
@@ -36,6 +43,20 @@ it("uses the paper's times", () => {
     { wind: [3, 30], failure: 15 },
   ]);
   expect(Math.hypot(PAPER_WIND_TORQUE.x, PAPER_WIND_TORQUE.y)).toBeCloseTo(0.6, 2);
+  expect(PAPER_CASES).toEqual([1, 2, 3, 4]);
+  expect(PAPER_WIND_RAMP).toBe(1);
+  expect(PAPER_WIND_FORCE).toEqual({ x: 0, y: -1, z: 0 });
+  expect(
+    Object.values(PAPER_SCENARIOS).map(({ title, expected }) => ({ title, expected })),
+  ).toEqual([
+    { title: "Wind, no failure", expected: "No rotor is blamed." },
+    { title: "Failure, no wind", expected: "M1 is isolated and the vehicle levels out." },
+    { title: "Failure, then wind", expected: "The latch holds M1 through the wind." },
+    {
+      title: "Wind, then failure",
+      expected: "The wind hides the failure. M1 is isolated only once the wind stops.",
+    },
+  ]);
 });
 
 it.each([

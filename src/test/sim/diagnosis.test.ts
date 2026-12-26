@@ -45,9 +45,39 @@ describe("a rotor that stops", () => {
     expect(t.diagnosisText).toBe(`Fault Isolated: Rotor M${rotor + 1} — Allocation Reconfigured`);
     expect(t.estimatedLoss[rotor]).toBeGreaterThan(0.85);
     expect(t.rotorThrust[rotor]).toBe(0);
+    expect(t.rotorCommand[rotor]).toBe(0);
     expect(t.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
     expect(Math.abs(t.roll)).toBeLessThan(0.02);
     expect(Math.abs(t.pitch)).toBeLessThan(0.02);
+  });
+
+  it("waits for the aligned hold and a large loss before isolating a stopped rotor", () => {
+    run(1);
+    sim.setRotorEfficiency(0, 0);
+
+    // A total stop isolates on sample 29: the hold reaches ALIGN_SAMPLES and
+    // the filtered loss then rises above ISOLATION_LOSS.
+    for (let i = 0; i < 28; i += 1) sim.step();
+    expect(sim.getTelemetry().isolatedRotor).toBeNull();
+    expect(sim.getTelemetry().diagnosis).toBe("isolating");
+    expect(sim.getTelemetry().diagnosisText).toBe(
+      "Residual rising — checking directional alignment",
+    );
+    sim.step();
+    const isolated = sim.getTelemetry();
+    expect(isolated.isolatedRotor).toBe(0);
+    expect(isolated.estimatedLoss[0]).toBeGreaterThan(0.62);
+  });
+
+  it("waits for the longer hold when a partial loss stays below the isolation loss", () => {
+    run(1);
+    sim.setRotorEfficiency(0, 0.5);
+
+    for (let i = 0; i < 69; i += 1) sim.step();
+    expect(sim.getTelemetry().isolatedRotor).toBeNull();
+    expect(sim.getTelemetry().estimatedLoss[0]).toBeLessThan(0.62);
+    sim.step();
+    expect(sim.getTelemetry().isolatedRotor).toBe(0);
   });
 
   it("is latched once it has been the suspect for the published number of samples", () => {
@@ -100,7 +130,7 @@ describe("a rotor that stops", () => {
     const later = run(1);
 
     expect(down.diagnosis).toBe("crash");
-    expect(down.diagnosisText).toContain("press Reset All");
+    expect(down.diagnosisText).toBe("Crash — press Reset All to recover the hover");
     expect(later.altitude).toBe(down.altitude);
     expect(later.time).toBeCloseTo(down.time + 1, 6);
   });
@@ -176,6 +206,8 @@ describe("a rotor that loses part of its thrust", () => {
     expect(t.isolatedRotor).toBe(0);
     expect(t.estimatedLoss[0]).toBeGreaterThan(0.2);
     expect(t.estimatedLoss[0]).toBeLessThan(0.45);
+    expect(Math.max(...t.rotorCommand.slice(1))).toBeGreaterThan(2.9);
+    expect(t.rotorCommand[0]).toBeGreaterThan(2);
   });
 
   it("goes back to nominal when it is repaired", () => {
@@ -207,6 +239,7 @@ describe("wind", () => {
 
       expect(t.windActive).toBe(false);
       expect(t.diagnosis).toBe("nominal");
+      expect(t.diagnosisText).toBe("Nominal");
       expect(t.altitude).toBeCloseTo(HOVER_ALTITUDE, 1);
     },
   );
