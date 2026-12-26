@@ -59,6 +59,27 @@ test("without fault-tolerant control the same failure is not survived", async ({
   await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
 });
 
+test("the crash notice can be closed, and its button covers nothing", async ({ page }) => {
+  await page.getByRole("button", { name: "FTC ON" }).click();
+  await page.getByLabel(/^M5/).fill("0");
+  const notice = page.locator("[data-sonner-toast]");
+  const close = page.getByRole("button", { name: "Close toast" });
+  await expect(close).toBeVisible();
+
+  const button = (await close.boundingBox())!;
+  for (const part of [notice.locator("[data-icon]"), notice.locator("[data-content]")]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(button.x);
+  }
+
+  await close.click();
+  await expect(notice).toBeHidden();
+  // The vehicle is still down, and that must not bring the notice back.
+  await page.waitForTimeout(1_000);
+  await expect(notice).toBeHidden();
+  await expect(page.getByText("Crash — press Reset All to recover the hover")).toBeVisible();
+});
+
 test("highlights the active scenario preset until reset", async ({ page }) => {
   const hover = page.getByRole("button", { name: "Normal Hover" });
   const failure = page.getByRole("button", { name: "Single Rotor Failure" });

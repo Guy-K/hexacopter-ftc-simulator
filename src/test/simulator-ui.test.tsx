@@ -160,19 +160,6 @@ describe("the simulator page", () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
-  it("does not notify again after the crash toast is closed while the vehicle is still down", () => {
-    const notify = vi.spyOn(toast, "error").mockReturnValue("crash-closed");
-    render(<SimulatorApp />);
-    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
-    fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
-    play(4);
-    expect(notify).toHaveBeenCalledTimes(1);
-
-    play(3);
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Crash — press Reset All to recover the hover")).toBeInTheDocument();
-  });
-
   it("dismisses a crash toast when the page unmounts", () => {
     vi.spyOn(toast, "error").mockReturnValue("crash-unmount");
     const dismiss = vi.spyOn(toast, "dismiss");
