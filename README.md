@@ -9,7 +9,7 @@ It runs entirely in the browser: [open the simulator](https://hexacopter-flight-
 ## What you can do
 
 - Click a rotor in the scene to cycle it through healthy, 50% and failed, or set any efficiency with its slider.
-- Send a north, east or lateral gust, switch turbulence on, and change the wind intensity.
+- Send a north, east or lateral gust, switch turbulence on, and change the wind intensity. The button of a gust is highlighted while it blows.
 - Switch fault-tolerant control (FTC) off and compare the same failure without it.
 - Start from a preset: Normal Hover, Wind Gust Only, Single Rotor Failure, Wind + Rotor Failure. The button of the preset you started stays highlighted until you start a paper case or reset.
 - Fly one of the [four cases the paper simulates](#the-papers-cases).
