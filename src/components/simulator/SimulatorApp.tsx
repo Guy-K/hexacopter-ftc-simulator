@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ControlPanel } from "./ControlPanel";
 import { HexacopterScene } from "./HexacopterScene";
 import { InfoButton } from "./InfoButton";
+import { PlayerBar } from "./PlayerBar";
 import { ResidualChart } from "./ResidualChart";
 import { AttitudeReadout, DiagnosisBanner, IsolationPanel, ThrustPanel } from "./TelemetryPanel";
 import { useSimulation } from "../../hooks/useSimulation";
@@ -51,26 +52,28 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#070b14] text-[#e8eefc]">
-      <header className="flex items-center border-b border-[#243656] bg-[#0b1324] px-4">
-        <h1 className="text-base font-semibold leading-tight lg:text-lg">
-          Hovering hexacopter fault-tolerant control
-        </h1>
-        <InfoButton topic="this simulator">
-          <p>
-            Interactive demonstration of actuator fault-tolerant control under wind disturbances,
-            based on Otálora, Gil-Martínez, Rico-Azagra, Nájera and Elvira,
-            <span className="italic"> Jornadas de Automática</span>, No. 47, 2026.
-          </p>
-        </InfoButton>
-        <a
-          href="https://doi.org/10.17979/ja-cea.2026.47.13880"
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Paper, DOI: 10.17979/ja-cea.2026.47.13880"
-          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap text-sm text-[#7dd3fc] underline-offset-4 hover:underline"
-        >
-          Paper<span className="hidden sm:inline">, DOI: 10.17979/ja-cea.2026.47.13880</span>
-        </a>
+      <header className="border-b border-[#243656] bg-[#0b1324]">
+        <div className="mx-auto flex max-w-[1760px] items-center px-4">
+          <h1 className="text-base font-semibold leading-tight lg:text-lg">
+            Hovering hexacopter fault-tolerant control
+          </h1>
+          <InfoButton topic="this simulator">
+            <p>
+              Interactive demonstration of actuator fault-tolerant control under wind disturbances,
+              based on Otálora, Gil-Martínez, Rico-Azagra, Nájera and Elvira,
+              <span className="italic"> Jornadas de Automática</span>, No. 47, 2026.
+            </p>
+          </InfoButton>
+          <a
+            href="https://doi.org/10.17979/ja-cea.2026.47.13880"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Paper, DOI: 10.17979/ja-cea.2026.47.13880"
+            className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap text-sm text-[#7dd3fc] underline-offset-4 hover:underline"
+          >
+            Paper<span className="hidden sm:inline">, DOI: 10.17979/ja-cea.2026.47.13880</span>
+          </a>
+        </div>
       </header>
 
       <main
@@ -86,8 +89,12 @@ export default function App() {
               <HexacopterScene
                 sim={sim.sim}
                 telemetry={sim.telemetry}
+                paused={sim.paused}
                 onCycleRotor={sim.cycleRotor}
               />
+            </div>
+            <div className="pointer-events-none absolute inset-x-2 bottom-2">
+              <PlayerBar telemetry={sim.telemetry} paused={sim.paused} onPause={sim.setPaused} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#0e1628] p-1 lg:hidden">

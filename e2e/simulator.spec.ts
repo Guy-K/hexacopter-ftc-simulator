@@ -88,6 +88,14 @@ test("the crash notice can be closed, and its button covers nothing", async ({ p
     expect(box.x + box.width).toBeLessThanOrEqual(button.x);
   }
 
+  // Nor may the notice cover the diagnosis, which has to stay readable.
+  const diagnosis = (await page
+    .getByText("Crash — press Reset All to recover the hover")
+    .boundingBox())!;
+  await expect
+    .poll(async () => (await notice.boundingBox())!.y)
+    .toBeGreaterThan(diagnosis.y + diagnosis.height);
+
   await close.click();
   await expect(notice).toBeHidden();
   // The vehicle is still down, and that must not bring the notice back.
@@ -121,7 +129,7 @@ test("highlights the active scenario preset until reset", async ({ page }) => {
 test("a case from the paper runs on its own", async ({ page }) => {
   await page.getByRole("button", { name: "2. Failure, no wind" }).click();
 
-  await expect(page.getByText(/M1 stops at 3 s/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /M1 stops at 3 s/ })).toBeVisible();
   await expect(page.getByLabel(/^M1/)).toHaveValue("0");
   await expect(page.getByText("Fault Isolated: Rotor M1 — Allocation Reconfigured")).toBeVisible();
   await expectUsablePage(page);
@@ -173,4 +181,17 @@ test("on a phone the vehicle stays in sight down to the last control", async ({ 
   await page.getByRole("slider", { name: "Wind intensity" }).scrollIntoViewIfNeeded();
   await expect(page.locator("canvas").first()).toBeInViewport({ ratio: 0.95 });
   await expect(page.getByText("Nominal", { exact: true })).toBeInViewport();
+});
+
+test("a paused case stands still, and goes on where it was", async ({ page }) => {
+  await page.getByRole("button", { name: "4. Wind, then failure" }).click();
+  await page.getByRole("button", { name: "Pause" }).click();
+  const clock = page.getByText(/^\d+\.\d s$/);
+  const stopped = await clock.textContent();
+  await page.waitForTimeout(1_000);
+  await expect(clock).toHaveText(stopped!);
+  await expectUsablePage(page);
+
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(clock).not.toHaveText(stopped!);
 });

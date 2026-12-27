@@ -1,20 +1,8 @@
-import { PAPER_SCENARIOS, type PaperScenario } from "../../sim/paperScenarios";
+import { PAPER_SCENARIOS } from "../../sim/paperScenarios";
 import { HEALTH_COLORS } from "./healthColors";
 import { InfoButton } from "./InfoButton";
 import { LATCH_SAMPLES } from "../../sim/constants";
 import type { Telemetry } from "../../sim/types";
-
-function schedule({ wind, failure }: PaperScenario): string {
-  const events = [
-    wind && { at: wind[0], text: `wind from ${wind[0]} to ${wind[1]} s` },
-    failure !== null && { at: failure, text: `M1 stops at ${failure} s` },
-  ].filter((event) => event !== false && event !== null);
-  const text = events
-    .sort((a, b) => a.at - b.at)
-    .map((event) => event.text)
-    .join(", ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
-}
 
 interface TelemetryPanelProps {
   telemetry: Telemetry;
@@ -56,12 +44,7 @@ export function DiagnosisBanner({ telemetry }: TelemetryPanelProps) {
       <p className="font-semibold leading-snug lg:text-lg lg:leading-snug">
         {telemetry.diagnosisText}
       </p>
-      {flown && (
-        <p className="text-xs leading-snug">
-          <span className="font-mono">{telemetry.time.toFixed(1)} s</span> · {schedule(flown)} In
-          the paper: {flown.expected}
-        </p>
-      )}
+      {flown && <p className="text-xs leading-snug">In the paper: {flown.expected}</p>}
     </div>
   );
 }
