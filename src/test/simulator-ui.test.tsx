@@ -3,9 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ControlPanel } from "@/components/simulator/ControlPanel";
+import { HEALTH_COLORS } from "@/components/simulator/healthColors";
 import { ResidualChart } from "@/components/simulator/ResidualChart";
 import SimulatorApp from "@/components/simulator/SimulatorApp";
-import { DiagnosisBanner, TelemetryPanel } from "@/components/simulator/TelemetryPanel";
+import {
+  AttitudeReadout,
+  DiagnosisBanner,
+  IsolationPanel,
+  ThrustPanel,
+} from "@/components/simulator/TelemetryPanel";
 import { useSimulation } from "@/hooks/useSimulation";
 import { HexacopterSim } from "@/sim/simulator";
 import { toast } from "sonner";
@@ -50,6 +56,9 @@ function flown(seconds: number, prepare: (sim: HexacopterSim) => void) {
   return sim.getTelemetry();
 }
 
+const ftc = () => screen.getByRole("switch", { name: "Fault-tolerant control" });
+const turbulence = () => screen.getByRole("switch", { name: "Turbulence" });
+
 describe("the simulator page", () => {
   it("highlights each gust direction exclusively and clears when the pulse expires", () => {
     render(<SimulatorApp />);
@@ -64,7 +73,7 @@ describe("the simulator page", () => {
       }
       expect(screen.getByText("External Wind Disturbance — No False Trigger")).toBeInTheDocument();
     }
-    fireEvent.click(screen.getByRole("button", { name: "Turbulence OFF" }));
+    fireEvent.click(turbulence());
     play(1.5);
     expect(screen.getByRole("button", { name: "Lateral gust" })).toHaveAttribute(
       "aria-pressed",
@@ -74,7 +83,7 @@ describe("the simulator page", () => {
     for (const name of names) {
       expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
     }
-    expect(screen.getByRole("button", { name: "Turbulence ON" })).toBeInTheDocument();
+    expect(turbulence()).toBeChecked();
   });
 
   it.each(["Reset All", "Normal Hover", "Wind Gust Only", "1. Wind, no failure"])(
@@ -169,7 +178,7 @@ describe("the simulator page", () => {
     render(<SimulatorApp />);
     expect(notify).not.toHaveBeenCalled();
     const crash = () => {
-      fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+      fireEvent.click(ftc());
       fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
       play(4);
       expect(screen.getByText("Crash — press Reset All to recover the hover")).toBeInTheDocument();
@@ -187,7 +196,7 @@ describe("the simulator page", () => {
     expect(notify).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
     expect(dismiss).toHaveBeenCalledWith("crash-test");
-    fireEvent.click(screen.getByRole("button", { name: "FTC OFF" }));
+    fireEvent.click(ftc());
     crash();
     expect(notify).toHaveBeenCalledTimes(2);
   });
@@ -196,7 +205,7 @@ describe("the simulator page", () => {
     const notify = vi.spyOn(toast, "error").mockReturnValue("crash-repair");
     const dismiss = vi.spyOn(toast, "dismiss");
     render(<SimulatorApp />);
-    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+    fireEvent.click(ftc());
     fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
     play(4);
     expect(notify).toHaveBeenCalledTimes(1);
@@ -217,7 +226,7 @@ describe("the simulator page", () => {
     vi.spyOn(toast, "error").mockReturnValue("crash-unmount");
     const dismiss = vi.spyOn(toast, "dismiss");
     const { unmount } = render(<SimulatorApp />);
-    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+    fireEvent.click(ftc());
     fireEvent.change(screen.getByLabelText(/^M5/), { target: { value: "0" } });
     play(4);
 
@@ -237,7 +246,7 @@ describe("the simulator page", () => {
     expect(
       screen.getByText("Fault Isolated: Rotor M3 — Allocation Reconfigured"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Temporal latch ON · anti-reduction barrier")).toBeInTheDocument();
+    expect(screen.getByText("Latch ON")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
     expect(screen.getByText("Nominal")).toBeInTheDocument();
@@ -250,16 +259,16 @@ describe("the simulator page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rotor M2 in the scene" }));
 
     expect(screen.getByLabelText(/^M2/)).toHaveValue("50");
-    expect(screen.getByText("50% · Weakened")).toBeInTheDocument();
+    expect(screen.getByText("Weakened 50%")).toBeInTheDocument();
   });
 
   it("passes the wind controls on to the simulation", () => {
     render(<SimulatorApp />);
 
     fireEvent.change(screen.getByLabelText(/Wind intensity/), { target: { value: "120" } });
-    expect(screen.getByText("1.20")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Turbulence OFF" }));
-    expect(screen.getByRole("button", { name: "Turbulence ON" })).toBeInTheDocument();
+    expect(screen.getByText("120%")).toBeInTheDocument();
+    fireEvent.click(turbulence());
+    expect(turbulence()).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "North gust" }));
     expect(screen.getByText("External Wind Disturbance — No False Trigger")).toBeInTheDocument();
   });
@@ -267,18 +276,86 @@ describe("the simulator page", () => {
   it("keeps fault-tolerant control off through a preset and a reset", () => {
     render(<SimulatorApp />);
 
-    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+    fireEvent.click(ftc());
     fireEvent.click(screen.getByRole("button", { name: "Single Rotor Failure" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset All" }));
 
-    expect(screen.getByRole("button", { name: "FTC OFF" })).toBeInTheDocument();
+    expect(ftc()).not.toBeChecked();
+  });
+});
+
+describe("the (i) buttons", () => {
+  const name = "About fault-tolerant control";
+  const text = /pseudoinverse mixer reallocates thrust/;
+
+  it("keep the explanation out of sight until it is asked for", async () => {
+    render(<SimulatorApp />);
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("dialog", { name })).toHaveTextContent(text);
+
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
+  it("open on hover with a mouse, and stay open after a click", () => {
+    vi.useFakeTimers();
+    render(<SimulatorApp />);
+    const button = screen.getByRole("button", { name });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+    fireEvent.pointerEnter(button, { pointerType: "mouse" });
+    const shown = screen.getByText(text);
+    // On the way from the button to the text, it must not vanish.
+    fireEvent.pointerLeave(button);
+    pass(50);
+    fireEvent.pointerEnter(shown.parentElement!, { pointerType: "mouse" });
+    pass(500);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    fireEvent.pointerLeave(shown.parentElement!);
+    pass(500);
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+
+    fireEvent.pointerEnter(button, { pointerType: "mouse" });
+    fireEvent.click(button);
+    fireEvent.pointerLeave(button);
+    pass(500);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("do not open when a finger only brushes past", () => {
+    render(<SimulatorApp />);
+    fireEvent.pointerEnter(screen.getByRole("button", { name }), { pointerType: "touch" });
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+});
+
+describe("the phone's switch between the two groups", () => {
+  it("shows one group at a time, from its top", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<SimulatorApp />);
+    const controls = screen.getByRole("button", { name: "Controls" });
+    const state = screen.getByRole("button", { name: "Current state" });
+    expect(controls).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(state);
+    expect(state).toHaveAttribute("aria-pressed", "true");
+    expect(controls).toHaveAttribute("aria-pressed", "false");
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    vi.stubGlobal("scrollY", 400);
+    fireEvent.click(controls);
+    expect(controls).toHaveAttribute("aria-pressed", "true");
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
   });
 });
 
 describe("the cases from the paper", () => {
   it("fly at the paper's times and say what to expect", () => {
     render(<SimulatorApp />);
-    fireEvent.click(screen.getByRole("button", { name: "FTC ON" }));
+    fireEvent.click(ftc());
 
     fireEvent.click(screen.getByRole("button", { name: "2. Failure, no wind" }));
 
@@ -286,7 +363,7 @@ describe("the cases from the paper", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: "FTC ON" })).toBeInTheDocument();
+    expect(ftc()).toBeChecked();
     expect(screen.getByText(/M1 stops at 3 s\./)).toBeInTheDocument();
     play(2.5);
     expect(screen.getByLabelText(/^M1/)).toHaveValue("100");
@@ -307,7 +384,10 @@ describe("the cases from the paper", () => {
     fireEvent.click(screen.getByRole("button", { name }));
 
     expect(
-      screen.getByText((_, element) => element?.textContent === `0.0 s · ${events}`),
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "P" && element.textContent!.startsWith(`0.0 s · ${events}`),
+      ),
     ).toBeInTheDocument();
   });
 });
@@ -424,11 +504,16 @@ describe("the control panel", () => {
 describe("the readouts", () => {
   it("name the isolated rotor and show its thrust", () => {
     const t = flown(3, (sim) => sim.setRotorEfficiency(0, 0));
-    render(<TelemetryPanel telemetry={t} />);
+    render(
+      <>
+        <ThrustPanel telemetry={t} />
+        <AttitudeReadout telemetry={t} />
+      </>,
+    );
 
-    const allocation = screen.getByRole("heading", { name: "Thrust allocation" }).parentElement!;
-    expect(within(allocation).getByText("M1 · isolated")).toBeInTheDocument();
-    expect(within(allocation).getByText(/^0\.00 N \/ cmd/)).toBeInTheDocument();
+    expect(screen.getByText("M1 isolated")).toBeInTheDocument();
+    const row = screen.getByText("M1").parentElement!;
+    expect(within(row).getAllByText(/ N$/)[0]).toHaveTextContent("0.00 N");
     expect(screen.getByText(`${t.altitude.toFixed(2)} m`)).toBeInTheDocument();
   });
 
@@ -438,9 +523,17 @@ describe("the readouts", () => {
     expect(percent).toBeGreaterThan(0);
     expect(percent).toBeLessThan(100);
 
-    render(<TelemetryPanel telemetry={t} />);
+    render(<IsolationPanel telemetry={t} />);
 
-    expect(screen.getByText(`Latching ${percent}% of 150 samples`)).toBeInTheDocument();
+    expect(screen.getByText(`Latching ${percent}%`)).toBeInTheDocument();
+  });
+
+  it("never show a minus sign in front of zero", () => {
+    const t = { ...flown(0.1, () => {}), roll: -0.0001, pitch: -0.1 };
+    render(<AttitudeReadout telemetry={t} />);
+
+    expect(screen.getByText("0.0°")).toBeInTheDocument();
+    expect(screen.getByText("-5.7°")).toBeInTheDocument();
   });
 
   it("give each diagnosis its own colour", () => {
@@ -477,9 +570,15 @@ describe("the residual chart", () => {
   it("draws the rays, the readings and an arrow along the failed rotor", () => {
     const texts: string[] = [];
     const lines: Array<[number, number]> = [];
+    const labels: Record<string, unknown> = {};
     const ctx = new Proxy({} as Record<string, unknown>, {
       get: (target, name: string) => {
-        if (name === "fillText") return (text: string) => texts.push(text);
+        if (name === "fillText") {
+          return (text: string) => {
+            texts.push(text);
+            labels[text] = target["fillStyle"];
+          };
+        }
         if (name === "lineTo") return (x: number, y: number) => lines.push([x, y]);
         return target[name] ?? (() => {});
       },
@@ -492,6 +591,9 @@ describe("the residual chart", () => {
     render(<ResidualChart telemetry={t} />);
 
     expect(texts).toEqual(expect.arrayContaining(["M1", "M2", "M3", "M4", "M5", "M6"]));
+    // The colours mean health here too, as in the 3D view.
+    expect(labels["M2"]).toBe(HEALTH_COLORS.failed);
+    expect(labels["M1"]).toBe(HEALTH_COLORS.healthy);
     expect(texts).toContain(`‖r‖ = ${t.residualNorm.toFixed(3)} N·m`);
     // Two axes and six rays come first, then the arrow. M2 lies along +pitch, which is up.
     const [x, y] = lines[8]!;

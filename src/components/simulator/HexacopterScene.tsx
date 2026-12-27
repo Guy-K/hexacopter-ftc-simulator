@@ -1,10 +1,13 @@
 import { Billboard, OrbitControls, Text } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import labelFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff?url";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 // Rotor angles and spin follow article §2.1 and the allocation of eq. (4).
-import { ROTOR_ANGLES, ROTOR_COLORS, ROTOR_SPIN } from "../../sim/constants";
+import { ROTOR_ANGLES, ROTOR_SPIN } from "../../sim/constants";
+import { HEALTH_COLORS } from "./healthColors";
+import { InfoButton } from "./InfoButton";
+import { WindStreaks } from "./windStreaks";
 import type { HexacopterSim } from "../../sim/simulator";
 import type { Telemetry } from "../../sim/types";
 
@@ -16,10 +19,24 @@ interface SceneProps {
   onCycleRotor: (index: number) => void;
 }
 
-function healthColor(efficiency: number): string {
-  if (efficiency <= 0.05) return "#ff5d73";
-  if (efficiency < 0.95) return "#f5b942";
-  return "#3ee0c5";
+const LABEL_DISTANCE = 0.3;
+const rotorAt = new THREE.Vector3();
+const outward = new THREE.Vector3();
+const sight = new THREE.Vector3();
+
+/**
+ * Puts a rotor's name beside it, on the side away from the body as the camera
+ * sees it, so that it covers neither the body nor another rotor from any angle.
+ */
+function placeLabel(label: THREE.Object3D, rotor: THREE.Object3D, camera: THREE.Camera) {
+  rotor.getWorldPosition(rotorAt);
+  if (rotor.parent) rotor.parent.getWorldPosition(outward);
+  outward.subVectors(rotorAt, outward);
+  sight.subVectors(rotorAt, camera.position).normalize();
+  outward.addScaledVector(sight, -outward.dot(sight)).normalize();
+  // A rotor seen from the side is flat, so above or below it the label can sit closer.
+  outward.multiplyScalar(LABEL_DISTANCE - 0.1 * Math.abs(outward.z));
+  label.position.copy(rotor.worldToLocal(rotorAt.add(outward)));
 }
 
 function Rotor({
@@ -33,11 +50,16 @@ function Rotor({
 }) {
   const propRef = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.Mesh>(null);
+  const rotorRef = useRef<THREE.Group>(null);
+  const labelRef = useRef<THREE.Group>(null);
   const gamma = ROTOR_ANGLES[index];
   const x = Math.cos(gamma!) * 0.25 * MODEL_SCALE;
   const y = Math.sin(gamma!) * 0.25 * MODEL_SCALE;
 
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
+    if (rotorRef.current && labelRef.current) {
+      placeLabel(labelRef.current, rotorRef.current, camera);
+    }
     const telemetry = sim.getTelemetry();
     const thrust = telemetry.rotorThrust[index] ?? 0;
     const efficiency = telemetry.rotorEfficiency[index] ?? 1;
@@ -50,16 +72,16 @@ function Rotor({
       const intensity = Math.min(1, thrust / 5);
       glowRef.current.scale.setScalar(0.7 + intensity * 0.8);
       material.opacity = 0.16 + intensity * 0.5;
-      material.color.set(healthColor(efficiency));
+      material.color.set(HEALTH_COLORS[telemetry.rotorHealth[index] ?? "healthy"]);
     }
   });
 
   const telemetry = sim.getTelemetry();
   const efficiency = telemetry.rotorEfficiency[index] ?? 1;
-  const color = healthColor(efficiency);
+  const color = HEALTH_COLORS[telemetry.rotorHealth[index] ?? "healthy"];
 
   return (
-    <group position={[x, y, 0.02]}>
+    <group ref={rotorRef} position={[x, y, 0.02]}>
       <mesh
         rotation={[Math.PI / 2, 0, 0]}
         onClick={(event) => {
@@ -115,7 +137,7 @@ function Rotor({
       {/* Text waits for its font. Without Suspense here the whole page is hidden meanwhile, and
           without a font of its own it asks a CDN, which leaves the page blank when that fails. */}
       <Suspense fallback={null}>
-        <Billboard position={[0, 0, 0.24]}>
+        <Billboard ref={labelRef}>
           <Text
             font={labelFont}
             fontSize={0.09}
@@ -124,6 +146,8 @@ function Rotor({
             anchorY="middle"
             outlineWidth={0.008}
             outlineColor="#07101d"
+            renderOrder={2}
+            material-depthTest={false}
           >
             {`M${index + 1}`}
           </Text>
@@ -191,68 +215,38 @@ function Vehicle({
   );
 }
 
+/** Moving air. It says nothing in still air, and never takes a click from a rotor. */
 function WindField({ sim }: { sim: HexacopterSim }) {
-  const pointsRef = useRef<THREE.Points>(null);
-  const arrowRef = useRef<THREE.Group>(null);
-  const positions = useMemo(() => {
-    const data = new Float32Array(180 * 3);
-    for (let i = 0; i < 180; i += 1) {
-      const seed = i * 17.13;
-      data[i * 3] = ((Math.sin(seed) + 1) * 0.5 - 0.5) * 4;
-      data[i * 3 + 1] = ((Math.cos(seed * 1.7) + 1) * 0.5 - 0.5) * 4;
-      data[i * 3 + 2] = (Math.sin(seed * 0.37) + 1) * 0.5 * 2.2;
-    }
-    return data;
-  }, []);
+  const meshRef = useRef<THREE.Mesh>(null);
+  const [streaks] = useState(() => new WindStreaks());
 
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
     const telemetry = sim.getTelemetry();
-    const active = telemetry.windActive;
-    if (pointsRef.current) {
-      pointsRef.current.visible = active;
-      const attr = pointsRef.current.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const wind = telemetry.windVector;
-      for (let i = 0; i < attr.count; i += 1) {
-        let x = attr.getX(i) + wind.x * dt * 0.35;
-        let y = attr.getY(i) + wind.y * dt * 0.35;
-        const z = attr.getZ(i);
-        if (x > 2.2) x = -2.2;
-        if (x < -2.2) x = 2.2;
-        if (y > 2.2) y = -2.2;
-        if (y < -2.2) y = 2.2;
-        attr.setXYZ(i, x, y, z);
-      }
-      attr.needsUpdate = true;
-    }
-    if (arrowRef.current) {
-      arrowRef.current.visible = active;
-      const dir = new THREE.Vector3(telemetry.windVector.x, telemetry.windVector.y, 0);
-      if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0);
-      dir.normalize();
-      arrowRef.current.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
-      arrowRef.current.scale.setScalar(0.85 + telemetry.windIntensity * 0.35);
-    }
+    // A tab that was in the background reports one very long frame.
+    streaks.update(Math.min(dt, 0.1), telemetry.windVector, telemetry.turbulence, camera.position);
+    mesh.visible = streaks.visible;
+    mesh.geometry.getAttribute("position").needsUpdate = true;
+    mesh.geometry.getAttribute("color").needsUpdate = true;
   });
 
   return (
-    <group>
-      <points ref={pointsRef}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-        </bufferGeometry>
-        <pointsMaterial color="#7dd3fc" size={0.035} transparent opacity={0.75} />
-      </points>
-      <group ref={arrowRef} position={[-1.5, -1.5, 0.85]}>
-        <mesh position={[0.45, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <cylinderGeometry args={[0.025, 0.025, 0.9, 8]} />
-          <meshBasicMaterial color="#7dd3fc" />
-        </mesh>
-        <mesh position={[0.95, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <coneGeometry args={[0.07, 0.18, 10]} />
-          <meshBasicMaterial color="#7dd3fc" />
-        </mesh>
-      </group>
-    </group>
+    <mesh ref={meshRef} frustumCulled={false} raycast={() => null} renderOrder={1}>
+      <bufferGeometry>
+        <bufferAttribute attach="index" args={[streaks.indices, 1]} />
+        <bufferAttribute attach="attributes-position" args={[streaks.positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[streaks.colors, 4]} />
+      </bufferGeometry>
+      <meshBasicMaterial
+        vertexColors
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        side={THREE.DoubleSide}
+        toneMapped={false}
+      />
+    </mesh>
   );
 }
 
@@ -279,7 +273,7 @@ export function HexacopterScene({ sim, telemetry, onCycleRotor }: SceneProps) {
   return (
     <div className="relative h-full overflow-hidden rounded-2xl border border-[#243656] bg-[#070b14]">
       <Canvas
-        camera={{ position: [2.15, -2.45, 2.05], fov: 40, near: 0.1, far: 40, up: [0, 0, 1] }}
+        camera={{ position: [1.75, -2, 1.9], fov: 40, near: 0.1, far: 40, up: [0, 0, 1] }}
         onCreated={({ camera }) => {
           camera.up.set(0, 0, 1);
           camera.lookAt(0, 0, 1.1);
@@ -287,28 +281,14 @@ export function HexacopterScene({ sim, telemetry, onCycleRotor }: SceneProps) {
       >
         <SceneContents sim={sim} telemetry={telemetry} onCycleRotor={onCycleRotor} />
       </Canvas>
-      <div className="pointer-events-none absolute left-3 right-3 top-8 rounded-lg bg-[#07101dcc] px-3 py-2 text-xs text-[#c5d4f0] sm:right-32 sm:top-3">
-        <span className="sm:hidden">
-          Drag to orbit · pinch to zoom · tap a rotor to cycle healthy → 50% → failed
-        </span>
-        <span className="hidden sm:inline">
-          Drag to orbit · scroll to zoom · click a rotor to cycle healthy → 50% → failed
-        </span>
-      </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 flex gap-2 text-[11px]">
+      <InfoButton topic="the 3D view" className="absolute right-0 top-0">
+        <p>Drag to orbit. Scroll or pinch to zoom.</p>
+        <p>Click or tap a rotor to cycle it: healthy → 50% → failed.</p>
+      </InfoButton>
+      <div className="pointer-events-none absolute bottom-2 left-2 flex gap-2 text-[11px]">
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#3ee0c5]">Healthy</span>
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#f5b942]">Weakened</span>
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#ff5d73]">Failed</span>
-      </div>
-      <div className="pointer-events-none absolute right-3 top-3 flex gap-2">
-        {ROTOR_COLORS.map((color, index) => (
-          <span
-            key={color}
-            className="h-2.5 w-2.5 rounded-full"
-            style={{ background: color }}
-            title={`M${index + 1}`}
-          />
-        ))}
       </div>
     </div>
   );

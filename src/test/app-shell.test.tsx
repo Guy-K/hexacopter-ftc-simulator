@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -24,12 +24,11 @@ describe("the 3D scene chrome", () => {
     const sim = new HexacopterSim();
     render(<HexacopterScene sim={sim} telemetry={sim.getTelemetry()} onCycleRotor={() => {}} />);
 
-    expect(screen.getByText(/click a rotor to cycle healthy/)).toBeInTheDocument();
     expect(screen.getByText("Healthy")).toBeInTheDocument();
     expect(screen.getByText("Weakened")).toBeInTheDocument();
     expect(screen.getByText("Failed")).toBeInTheDocument();
-    expect(screen.getByTitle("M1")).toBeInTheDocument();
-    expect(screen.getByTitle("M6")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "About the 3D view" }));
+    expect(screen.getByText(/tap a rotor to cycle it: healthy/)).toBeInTheDocument();
   });
 });
 
