@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HexacopterSim } from "../sim/simulator";
 import type { GustDirection, PaperCase, Telemetry } from "../sim/types";
 
@@ -7,8 +7,10 @@ export type ScenarioPreset = "hover" | "wind" | "failure" | "wind-failure";
 export interface SimulationApi {
   sim: HexacopterSim;
   telemetry: Telemetry;
+  paused: boolean;
   activePreset: ScenarioPreset | null;
   activeGust: GustDirection | null;
+  setPaused: (paused: boolean) => void;
   setFtcEnabled: (enabled: boolean) => void;
   setTurbulence: (enabled: boolean) => void;
   setWindIntensity: (intensity: number) => void;
@@ -29,6 +31,14 @@ export function useSimulation(): SimulationApi {
     endsAt: number;
   } | null>(null);
 
+  const [paused, setPaused] = useState(false);
+  // The loop reads this on every frame, without starting again for each change.
+  const pausedNow = useRef(false);
+  const pause = (value: boolean) => {
+    pausedNow.current = value;
+    setPaused(value);
+  };
+
   useEffect(() => {
     let frame = 0;
     let last = performance.now();
@@ -38,6 +48,10 @@ export function useSimulation(): SimulationApi {
     const tick = (now: number) => {
       const elapsed = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (pausedNow.current) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       accumulator += elapsed;
       // Article §4.1: control, the observer, and the FDD supervisor run at Δt = 0.01 s.
       while (accumulator >= 0.01) {
@@ -59,6 +73,8 @@ export function useSimulation(): SimulationApi {
   return {
     sim,
     telemetry,
+    paused,
+    setPaused: pause,
     activePreset,
     activeGust:
       gustSelection && telemetry.time < gustSelection.endsAt ? gustSelection.direction : null,
@@ -89,18 +105,22 @@ export function useSimulation(): SimulationApi {
       setTelemetry(sim.getTelemetry());
     },
     applyPreset: (preset) => {
+      // A new run starts at once, also from a pause.
+      pause(false);
       sim.applyPreset(preset);
       setGustSelection(null);
       setActivePreset(preset);
       setTelemetry(sim.getTelemetry());
     },
     startPaperCase: (paperCase) => {
+      pause(false);
       sim.startPaperCase(paperCase);
       setGustSelection(null);
       setActivePreset(null);
       setTelemetry(sim.getTelemetry());
     },
     resetAll: () => {
+      pause(false);
       const ftc = sim.ftcEnabled;
       sim.reset();
       setGustSelection(null);

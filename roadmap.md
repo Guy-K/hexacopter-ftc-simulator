@@ -10,3 +10,4 @@
 - [x] Add regression tests for all gust directions, switching, expiry, and reset; verify on phone and desktop (180 tests pass).
 - [x] Group the controls and the current state, fit a 14-inch laptop without scrolling, and keep the vehicle in sight on a phone.
 - [x] Show the wind as moving streaks, use one meaning for each colour, and move explanations behind (i) buttons.
+- [x] Add a pause button and a timeline for the paper cases, and review the page on laptop, tablet and phone sizes.

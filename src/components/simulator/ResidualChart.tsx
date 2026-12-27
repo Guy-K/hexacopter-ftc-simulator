@@ -78,8 +78,11 @@ export function ResidualChart({ telemetry }: ResidualChartProps) {
       ctx.fillText(`M${i + 1}`, cx + nx * (radius + 14) - 8, cy + ny * (radius + 14) + 4);
     }
 
-    const rx = telemetry.residual.roll * scale;
-    const ry = -telemetry.residual.pitch * scale;
+    // In a crash the residual is far off the scale. Keep the arrow, and its head, in the picture.
+    const reach = Math.hypot(telemetry.residual.roll, telemetry.residual.pitch) * scale;
+    const fit = Math.min(1, (radius * 1.2) / Math.max(reach, 1e-6));
+    const rx = telemetry.residual.roll * scale * fit;
+    const ry = -telemetry.residual.pitch * scale * fit;
     trailRef.current.push({ x: rx, y: ry });
     if (trailRef.current.length > 48) trailRef.current.shift();
 

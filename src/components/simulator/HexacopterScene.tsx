@@ -1,7 +1,7 @@
 import { Billboard, OrbitControls, Text } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import labelFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff?url";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, type ComponentRef, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 // Rotor angles and spin follow article §2.1 and the allocation of eq. (4).
 import { ROTOR_ANGLES, ROTOR_SPIN } from "../../sim/constants";
@@ -16,6 +16,8 @@ const MODEL_SCALE = 2.6;
 interface SceneProps {
   sim: HexacopterSim;
   telemetry: Telemetry;
+  /** Freezes the propellers and the wind, but not the camera. */
+  paused: boolean;
   onCycleRotor: (index: number) => void;
 }
 
@@ -42,10 +44,12 @@ function placeLabel(label: THREE.Object3D, rotor: THREE.Object3D, camera: THREE.
 function Rotor({
   index,
   sim,
+  paused,
   onCycleRotor,
 }: {
   index: number;
   sim: HexacopterSim;
+  paused: boolean;
   onCycleRotor: (index: number) => void;
 }) {
   const propRef = useRef<THREE.Group>(null);
@@ -65,7 +69,7 @@ function Rotor({
     const efficiency = telemetry.rotorEfficiency[index] ?? 1;
     if (propRef.current) {
       const spin = efficiency <= 0.05 ? 0 : 12 + thrust * 9;
-      propRef.current.rotation.z += ROTOR_SPIN[index]! * spin * dt;
+      propRef.current.rotation.z += ROTOR_SPIN[index]! * spin * (paused ? 0 : dt);
     }
     if (glowRef.current) {
       const material = glowRef.current.material as THREE.MeshBasicMaterial;
@@ -157,26 +161,18 @@ function Rotor({
   );
 }
 
+const tip = new THREE.Vector3();
+
 function Vehicle({
   sim,
+  paused,
   onCycleRotor,
 }: {
   sim: HexacopterSim;
+  paused: boolean;
   onCycleRotor: (index: number) => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
-
-  useFrame(() => {
-    const telemetry = sim.getTelemetry();
-    if (!groupRef.current) return;
-    groupRef.current.position.set(0, 0, telemetry.altitude);
-    groupRef.current.quaternion.set(
-      telemetry.quaternion.x,
-      telemetry.quaternion.y,
-      telemetry.quaternion.z,
-      telemetry.quaternion.w,
-    );
-  });
 
   const arms = useMemo(
     () =>
@@ -191,6 +187,23 @@ function Vehicle({
       }),
     [],
   );
+
+  useFrame(() => {
+    const telemetry = sim.getTelemetry();
+    if (!groupRef.current) return;
+    const { quaternion } = groupRef.current;
+    quaternion.set(
+      telemetry.quaternion.x,
+      telemetry.quaternion.y,
+      telemetry.quaternion.z,
+      telemetry.quaternion.w,
+    );
+    // A crashed vehicle lies on its rotors. Without this, those on the low side sink into the ground.
+    const lowest = Math.min(
+      ...arms.map((arm) => tip.set(2 * arm.x, 2 * arm.y, 0).applyQuaternion(quaternion).z),
+    );
+    groupRef.current.position.set(0, 0, Math.max(telemetry.altitude, 0.08 - lowest));
+  });
 
   return (
     <group ref={groupRef}>
@@ -209,14 +222,14 @@ function Vehicle({
         </mesh>
       ))}
       {ROTOR_ANGLES.map((_, index) => (
-        <Rotor key={index} index={index} sim={sim} onCycleRotor={onCycleRotor} />
+        <Rotor key={index} index={index} sim={sim} paused={paused} onCycleRotor={onCycleRotor} />
       ))}
     </group>
   );
 }
 
 /** Moving air. It says nothing in still air, and never takes a click from a rotor. */
-function WindField({ sim }: { sim: HexacopterSim }) {
+function WindField({ sim, paused }: { sim: HexacopterSim; paused: boolean }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const [streaks] = useState(() => new WindStreaks());
 
@@ -225,7 +238,12 @@ function WindField({ sim }: { sim: HexacopterSim }) {
     if (!mesh) return;
     const telemetry = sim.getTelemetry();
     // A tab that was in the background reports one very long frame.
-    streaks.update(Math.min(dt, 0.1), telemetry.windVector, telemetry.turbulence, camera.position);
+    streaks.update(
+      paused ? 0 : Math.min(dt, 0.1),
+      telemetry.windVector,
+      telemetry.turbulence,
+      camera.position,
+    );
     mesh.visible = streaks.visible;
     mesh.geometry.getAttribute("position").needsUpdate = true;
     mesh.geometry.getAttribute("color").needsUpdate = true;
@@ -250,7 +268,31 @@ function WindField({ sim }: { sim: HexacopterSim }) {
   );
 }
 
-function SceneContents({ sim, onCycleRotor }: SceneProps) {
+const HOVER_TARGET: [number, number, number] = [0, 0, 1.1];
+
+/** Orbits the vehicle, and looks down after it when it falls. */
+function CameraRig({ sim }: { sim: HexacopterSim }) {
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+
+  useFrame((_, dt) => {
+    const target = controls.current?.target;
+    if (!target) return;
+    const wanted = Math.min(HOVER_TARGET[2], Math.max(0.7, sim.getTelemetry().altitude));
+    target.z += (wanted - target.z) * (1 - Math.exp(-4 * Math.min(dt, 0.1)));
+  });
+
+  return (
+    <OrbitControls
+      ref={controls}
+      enablePan={false}
+      minDistance={1.8}
+      maxDistance={6}
+      target={HOVER_TARGET}
+    />
+  );
+}
+
+function SceneContents({ sim, paused, onCycleRotor }: SceneProps) {
   return (
     <>
       <color attach="background" args={["#070b14"]} />
@@ -262,14 +304,14 @@ function SceneContents({ sim, onCycleRotor }: SceneProps) {
         <circleGeometry args={[3.6, 48]} />
         <meshStandardMaterial color="#0b1424" />
       </mesh>
-      <Vehicle sim={sim} onCycleRotor={onCycleRotor} />
-      <WindField sim={sim} />
-      <OrbitControls enablePan={false} minDistance={1.8} maxDistance={6} target={[0, 0, 1.1]} />
+      <Vehicle sim={sim} paused={paused} onCycleRotor={onCycleRotor} />
+      <WindField sim={sim} paused={paused} />
+      <CameraRig sim={sim} />
     </>
   );
 }
 
-export function HexacopterScene({ sim, telemetry, onCycleRotor }: SceneProps) {
+export function HexacopterScene({ sim, telemetry, paused, onCycleRotor }: SceneProps) {
   return (
     <div className="relative h-full overflow-hidden rounded-2xl border border-[#243656] bg-[#070b14]">
       <Canvas
@@ -279,13 +321,18 @@ export function HexacopterScene({ sim, telemetry, onCycleRotor }: SceneProps) {
           camera.lookAt(0, 0, 1.1);
         }}
       >
-        <SceneContents sim={sim} telemetry={telemetry} onCycleRotor={onCycleRotor} />
+        <SceneContents
+          sim={sim}
+          telemetry={telemetry}
+          paused={paused}
+          onCycleRotor={onCycleRotor}
+        />
       </Canvas>
       <InfoButton topic="the 3D view" className="absolute right-0 top-0">
         <p>Drag to orbit. Scroll or pinch to zoom.</p>
         <p>Click or tap a rotor to cycle it: healthy → 50% → failed.</p>
       </InfoButton>
-      <div className="pointer-events-none absolute bottom-2 left-2 flex gap-2 text-[11px]">
+      <div className="pointer-events-none absolute left-2 top-2 flex gap-2 text-[11px]">
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#3ee0c5]">Healthy</span>
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#f5b942]">Weakened</span>
         <span className="rounded-full bg-[#0d1b2e] px-2 py-1 text-[#ff5d73]">Failed</span>

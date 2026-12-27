@@ -22,7 +22,14 @@ vi.mock("@react-three/drei", () => ({
 describe("the 3D scene chrome", () => {
   it("names the rotors and the health colours around the canvas", () => {
     const sim = new HexacopterSim();
-    render(<HexacopterScene sim={sim} telemetry={sim.getTelemetry()} onCycleRotor={() => {}} />);
+    render(
+      <HexacopterScene
+        sim={sim}
+        telemetry={sim.getTelemetry()}
+        paused={false}
+        onCycleRotor={() => {}}
+      />,
+    );
 
     expect(screen.getByText("Healthy")).toBeInTheDocument();
     expect(screen.getByText("Weakened")).toBeInTheDocument();

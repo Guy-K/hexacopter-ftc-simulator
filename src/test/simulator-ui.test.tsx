@@ -364,7 +364,7 @@ describe("the cases from the paper", () => {
       "true",
     );
     expect(ftc()).toBeChecked();
-    expect(screen.getByText(/M1 stops at 3 s\./)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Timeline. M1 stops at 3 s." })).toBeInTheDocument();
     play(2.5);
     expect(screen.getByLabelText(/^M1/)).toHaveValue("100");
     play(2);
@@ -383,12 +383,50 @@ describe("the cases from the paper", () => {
 
     fireEvent.click(screen.getByRole("button", { name }));
 
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === "P" && element.textContent!.startsWith(`0.0 s · ${events}`),
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: `Timeline. ${events}` })).toBeInTheDocument();
+  });
+});
+
+describe("the pause button and the timeline", () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("stops the simulated time, and picks it up where it was", () => {
+    render(<SimulatorApp />);
+    press("3. Failure, then wind");
+    play(2);
+    press("Pause");
+    const stopped = screen.getByText(/^\d+\.\d s$/).textContent!;
+    expect(parseFloat(stopped)).toBeCloseTo(2, 0);
+    play(5);
+    expect(screen.getByText(stopped)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^M1/)).toHaveValue("100");
+
+    press("Resume");
+    play(2);
+    expect(screen.getByLabelText(/^M1/)).toHaveValue("0");
+  });
+
+  it.each(["Normal Hover", "1. Wind, no failure", "Reset All"])(
+    "%s starts a new run, also from a pause",
+    (name) => {
+      render(<SimulatorApp />);
+      press("Pause");
+      press(name);
+      expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+      play(1);
+      expect(screen.getByText(/^(0\.9|1\.0) s$/)).toBeInTheDocument();
+    },
+  );
+
+  it("moves along the timeline and waits at its end", () => {
+    render(<SimulatorApp />);
+    expect(screen.queryByRole("img", { name: /^Timeline/ })).not.toBeInTheDocument();
+    press("1. Wind, no failure");
+    play(10);
+    const left = () => parseFloat(screen.getByTestId("playhead").style.left);
+    expect(left()).toBeCloseTo(25, 0);
+    play(35);
+    expect(left()).toBe(100);
   });
 });
 
@@ -599,6 +637,30 @@ describe("the residual chart", () => {
     const [x, y] = lines[8]!;
     expect(Math.abs(x - 200)).toBeLessThan(5);
     expect(y).toBeLessThan(150);
+  });
+
+  it("keeps the arrow in the picture when a crash sends the residual off the scale", () => {
+    const lines: Array<[number, number]> = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, name: string) =>
+        name === "lineTo"
+          ? (x: number, y: number) => lines.push([x, y])
+          : (target[name] ?? (() => {})),
+    });
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(ctx as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLCanvasElement.prototype, "clientHeight", "get").mockReturnValue(300);
+
+    render(
+      <ResidualChart
+        telemetry={{ ...flown(0, () => {}), residual: { roll: 0, pitch: -9, yaw: 0 } }}
+      />,
+    );
+
+    const [x, y] = lines[8]!;
+    expect(x).toBeCloseTo(200);
+    expect(y).toBeGreaterThan(250);
+    expect(y).toBeLessThan(300);
   });
 
   it("draws nothing when the canvas has no 2D context", () => {
