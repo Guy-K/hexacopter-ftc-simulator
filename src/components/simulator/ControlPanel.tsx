@@ -1,4 +1,8 @@
-import { PAPER_CASES, PAPER_SCENARIOS, type PaperScenario } from "../../sim/paperScenarios";
+import type { ReactNode } from "react";
+import { HEALTH_COLORS } from "./healthColors";
+import { ToggleSwitch } from "./ToggleSwitch";
+import { InfoButton } from "./InfoButton";
+import { PAPER_CASES, PAPER_SCENARIOS } from "../../sim/paperScenarios";
 import type { GustDirection, PaperCase, Telemetry } from "../../sim/types";
 import type { ScenarioPreset } from "../../hooks/useSimulation";
 
@@ -16,22 +20,68 @@ interface ControlPanelProps {
   onReset: () => void;
 }
 
-function schedule({ wind, failure }: PaperScenario): string {
-  const events = [
-    wind && { at: wind[0], text: `wind from ${wind[0]} to ${wind[1]} s` },
-    failure !== null && { at: failure, text: `M1 stops at ${failure} s` },
-  ].filter((event) => event !== false && event !== null);
-  const text = events
-    .sort((a, b) => a.at - b.at)
-    .map((event) => event.text)
-    .join(", ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
-}
+const PRESETS: ReadonlyArray<readonly [ScenarioPreset, string]> = [
+  ["hover", "Normal Hover"],
+  ["wind", "Wind Gust Only"],
+  ["failure", "Single Rotor Failure"],
+  ["wind-failure", "Wind + Rotor Failure"],
+];
+
+const GUSTS: ReadonlyArray<readonly [GustDirection, string]> = [
+  ["north", "North gust"],
+  ["east", "East gust"],
+  ["lateral", "Lateral gust"],
+];
 
 function healthLabel(efficiency: number): string {
   if (efficiency <= 0.05) return "Failed";
   if (efficiency < 0.95) return "Weakened";
   return "Healthy";
+}
+
+function healthTone(efficiency: number): string {
+  if (efficiency <= 0.05) return "text-[#ff8a9a]";
+  if (efficiency < 0.95) return "text-[#f5b942]";
+  return "text-[#9fb0d0]";
+}
+
+function GroupTitle({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-1 flex min-h-5 items-center gap-1">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {hint && <span className="text-xs text-[#9fb0d0]">{hint}</span>}
+      {children}
+    </div>
+  );
+}
+
+function Choice({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className="min-h-11 rounded-lg bg-[#1b3a68] px-1.5 text-[13px] leading-tight hover:bg-[#24497f] aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033] short:min-h-9 roomy:min-h-14 roomy:text-sm"
+    >
+      {children}
+    </button>
+  );
 }
 
 export function ControlPanel({
@@ -47,47 +97,79 @@ export function ControlPanel({
   onPaperCase,
   onReset,
 }: ControlPanelProps) {
-  const flown = telemetry.paperCase === null ? null : PAPER_SCENARIOS[telemetry.paperCase];
+  const intensity = Math.round(telemetry.windIntensity * 100);
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-          <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.18em] text-[#8aa0c8]">
-              Fault-tolerant control
-            </p>
-            <h2 className="text-lg font-semibold">Observer, isolation, reallocation</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => onFtc(!telemetry.ftcEnabled)}
-            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
-              telemetry.ftcEnabled ? "bg-[#3ee0c5] text-[#06211c]" : "bg-[#ff5d73] text-[#2b0a10]"
-            }`}
-          >
-            FTC {telemetry.ftcEnabled ? "ON" : "OFF"}
-          </button>
+    <div className="flex flex-1 flex-col justify-between gap-2 rounded-2xl border border-[#2f5f73] bg-[#0d1a2e] p-3 short:gap-1 short:py-2">
+      <section className="flex items-center gap-1">
+        <h3 className="text-sm font-semibold leading-tight">Fault-tolerant control</h3>
+        <InfoButton topic="fault-tolerant control">
+          <p>
+            With FTC on, a persistent residual aligned with one rotor is isolated and the
+            pseudoinverse mixer reallocates thrust.
+          </p>
+          <p>Wind gusts raise the residual without latching a false motor fault.</p>
+        </InfoButton>
+        <div className="ml-auto">
+          <ToggleSwitch
+            label="Fault-tolerant control"
+            hideLabel
+            checked={telemetry.ftcEnabled}
+            onChange={onFtc}
+          />
         </div>
-        <p className="text-sm leading-6 text-[#b7c6e4]">
-          With FTC on, a persistent residual aligned with one rotor is isolated and the
-          pseudoinverse mixer reallocates thrust. Wind gusts raise the residual without latching a
-          false motor fault.
-        </p>
+        <button
+          type="button"
+          onClick={onReset}
+          className="ml-1 min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-[#6f86b0] px-3 text-sm font-semibold hover:bg-[#1b3a68] short:min-h-9"
+        >
+          Reset All
+        </button>
       </section>
 
-      <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <h3 className="font-semibold">Rotor efficiency</h3>
-          <span className="text-xs text-[#8aa0c8]">Click a 3D rotor or use the sliders</span>
+      <section>
+        <GroupTitle title="Scenarios" />
+        <div className="grid grid-cols-2 gap-1.5">
+          {PRESETS.map(([preset, label]) => (
+            <Choice key={preset} pressed={activePreset === preset} onClick={() => onPreset(preset)}>
+              {label}
+            </Choice>
+          ))}
         </div>
-        <div className="space-y-3">
+      </section>
+
+      <section>
+        <GroupTitle title="Cases from the paper">
+          <InfoButton topic="the cases from the paper" className="-my-3">
+            {/* Section 4.2 event times. The article does not publish the wind. */}
+            <p>
+              The four cases the paper simulates, at its times. Each one starts from hover with FTC
+              on.
+            </p>
+          </InfoButton>
+        </GroupTitle>
+        <div className="grid grid-cols-2 gap-1.5">
+          {PAPER_CASES.map((paperCase) => (
+            <Choice
+              key={paperCase}
+              pressed={telemetry.paperCase === paperCase}
+              onClick={() => onPaperCase(paperCase)}
+            >
+              {paperCase}. {PAPER_SCENARIOS[paperCase].title}
+            </Choice>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <GroupTitle title="Rotor efficiency" hint="or click a rotor in the 3D view" />
+        <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3 sm:gap-x-3 roomy:grid-cols-2 roomy:gap-x-4 roomy:gap-y-2">
           {telemetry.rotorEfficiency.map((efficiency, index) => (
-            <label key={index} className="block">
-              <div className="mb-1 flex items-center justify-between text-sm">
-                <span className="font-medium">M{index + 1}</span>
-                <span className="font-mono text-xs text-[#9fb0d0]">
-                  {Math.round(efficiency * 100)}% · {healthLabel(efficiency)}
+            <label key={index} className="block min-h-11 short:min-h-10">
+              <div className="flex items-baseline justify-between gap-1 text-xs">
+                <span className="font-semibold">M{index + 1}</span>
+                <span className={`whitespace-nowrap ${healthTone(efficiency)}`}>
+                  {healthLabel(efficiency)} {Math.round(efficiency * 100)}%
                 </span>
               </div>
               <input
@@ -96,143 +178,40 @@ export function ControlPanel({
                 max={100}
                 value={Math.round(efficiency * 100)}
                 onChange={(event) => onRotorEfficiency(index, Number(event.target.value) / 100)}
-                className="h-6 w-full accent-[#3ee0c5]"
+                style={{ accentColor: HEALTH_COLORS[telemetry.rotorHealth[index]!] }}
+                className="h-6 w-full"
               />
             </label>
           ))}
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <h3 className="mb-3 font-semibold">Wind gusts and turbulence</h3>
-        <div className="mb-3 grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            aria-pressed={activeGust === "north"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onGust("north")}
-          >
-            North gust
-          </button>
-          <button
-            type="button"
-            aria-pressed={activeGust === "east"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onGust("east")}
-          >
-            East gust
-          </button>
-          <button
-            type="button"
-            aria-pressed={activeGust === "lateral"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onGust("lateral")}
-          >
-            Lateral gust
-          </button>
-        </div>
-        <label className="mb-3 block text-sm">
-          <div className="mb-1 flex justify-between">
-            <span>Wind intensity</span>
-            <span className="font-mono text-xs text-[#9fb0d0]">
-              {telemetry.windIntensity.toFixed(2)}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={15}
-            max={160}
-            value={Math.round(telemetry.windIntensity * 100)}
-            onChange={(event) => onWindIntensity(Number(event.target.value) / 100)}
-            className="h-6 w-full accent-[#7dd3fc]"
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => onTurbulence(!telemetry.turbulence)}
-          className={`min-h-11 w-full rounded-lg px-3 py-2 text-sm font-medium ${
-            telemetry.turbulence ? "bg-[#7dd3fc] text-[#062033]" : "bg-[#173056]"
-          }`}
-        >
-          Turbulence {telemetry.turbulence ? "ON" : "OFF"}
-        </button>
-      </section>
-
-      <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <h3 className="mb-3 font-semibold">Scenario presets</h3>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            aria-pressed={activePreset === "hover"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onPreset("hover")}
-          >
-            Normal Hover
-          </button>
-          <button
-            type="button"
-            aria-pressed={activePreset === "wind"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onPreset("wind")}
-          >
-            Wind Gust Only
-          </button>
-          <button
-            type="button"
-            aria-pressed={activePreset === "failure"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onPreset("failure")}
-          >
-            Single Rotor Failure
-          </button>
-          <button
-            type="button"
-            aria-pressed={activePreset === "wind-failure"}
-            className="min-h-11 rounded-lg bg-[#173056] px-3 py-2 text-sm aria-pressed:bg-[#7dd3fc] aria-pressed:text-[#062033]"
-            onClick={() => onPreset("wind-failure")}
-          >
-            Wind + Rotor Failure
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onReset}
-          className="mt-3 min-h-11 w-full rounded-lg border border-[#3ee0c5] px-3 py-2 text-sm font-semibold text-[#3ee0c5]"
-        >
-          Reset All
-        </button>
-      </section>
-
-      <section className="rounded-2xl border border-[#243656] bg-[#0e1628] p-4">
-        <h3 className="font-semibold">Cases from the paper</h3>
-        <p className="mb-3 mt-1 text-sm text-[#b7c6e4]">
-          {/* Section 4.2 event times. The article does not publish the wind. */}
-          The four cases the paper simulates, at its times. Each one starts from hover with FTC on.
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          {PAPER_CASES.map((paperCase) => (
-            <button
-              key={paperCase}
-              type="button"
-              aria-pressed={telemetry.paperCase === paperCase}
-              className={`min-h-11 rounded-lg px-3 py-2 text-sm ${
-                telemetry.paperCase === paperCase ? "bg-[#7dd3fc] text-[#062033]" : "bg-[#173056]"
-              }`}
-              onClick={() => onPaperCase(paperCase)}
-            >
-              {paperCase}. {PAPER_SCENARIOS[paperCase].title}
-            </button>
+      <section>
+        <GroupTitle title="Wind" />
+        <div className="grid grid-cols-3 gap-1.5">
+          {GUSTS.map(([gust, label]) => (
+            <Choice key={gust} pressed={activeGust === gust} onClick={() => onGust(gust)}>
+              {label}
+            </Choice>
           ))}
         </div>
-        {flown && (
-          <div className="mt-3 text-sm leading-6 text-[#b7c6e4]">
-            <p>
-              <span className="font-mono text-[#e8eefc]">{telemetry.time.toFixed(1)} s</span> ·{" "}
-              {schedule(flown)}
-            </p>
-            <p>In the paper: {flown.expected}</p>
-          </div>
-        )}
+        <div className="mt-1.5 flex items-center gap-4 short:mt-0.5">
+          <ToggleSwitch label="Turbulence" checked={telemetry.turbulence} onChange={onTurbulence} />
+          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-xs short:min-h-9">
+            <span>Intensity</span>
+            <input
+              type="range"
+              aria-label="Wind intensity"
+              min={15}
+              max={160}
+              value={intensity}
+              aria-valuetext={`${intensity}%`}
+              onChange={(event) => onWindIntensity(Number(event.target.value) / 100)}
+              className="h-6 min-w-0 flex-1 accent-[#7dd3fc]"
+            />
+            <span className="w-9 text-right font-mono text-[#9fb0d0]">{intensity}%</span>
+          </label>
+        </div>
       </section>
     </div>
   );

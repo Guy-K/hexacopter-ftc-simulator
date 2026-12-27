@@ -10,6 +10,12 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* A laptop with a low window and a mouse: tighter rows, so everything still fits. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 640px) and (pointer: fine));
+/* A tall desktop window: larger rows, so the controls fill their column. */
+@custom-variant roomy (@media (min-width: 64rem) and (min-height: 820px));
+/* A phone held upright has room to keep the vehicle in sight while the rest scrolls. */
+@custom-variant tall (@media (max-width: 63.99rem) and (min-height: 600px));
 
 /*
  * Design system definition.
@@ -166,11 +172,6 @@ body {
   background: #070b14;
   color: #e8eefc;
   font-family: var(--font-sans);
-}
-
-button,
-input {
-  font: inherit;
 }
 
 /* Sonner injects its toast styles after this stylesheet. Match the crash banner and 44 px tap targets. */

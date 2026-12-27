@@ -91,15 +91,6 @@ export const ROTOR_ANGLES = [
  */
 export const ROTOR_SPIN = [1, 1, -1, -1, 1, -1] as const;
 
-export const ROTOR_COLORS = [
-  "#5eead4",
-  "#60a5fa",
-  "#c084fc",
-  "#f472b6",
-  "#fbbf24",
-  "#fb7185",
-] as const;
-
 /** Slider preset for a partial loss. §2.2 bounds the multiplicative loss by ε_i ∈ [0, 1]. */
 export const WEAKENED_EFFICIENCY = 0.5;
 /** Slider preset for a total stop. §2.2 and the §4.2 cases use ε_i = 1 for a complete rotor loss. */

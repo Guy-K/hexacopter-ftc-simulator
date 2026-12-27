@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ROTOR_COLORS } from "../../sim/constants";
+import { HEALTH_COLORS } from "./healthColors";
 import { geometricSignature } from "../../sim/math";
 import type { Telemetry } from "../../sim/types";
 
@@ -11,6 +11,7 @@ interface ResidualChartProps {
  * Draws the geometric test of article §3.2.
  * The six rays are the arm signatures τ_i of eq. (12), projected onto
  * the roll-pitch plane. The white arrow is the residual r of eq. (10).
+ * Each ray has the health colour of its rotor, and the isolated one is thicker.
  * A rotor fault holds r on one ray; unstructured wind, §2.3, makes it wander.
  * The label E∥ is the projected residual norm of eq. (11).
  */
@@ -61,17 +62,18 @@ export function ResidualChart({ telemetry }: ResidualChartProps) {
 
     for (let i = 0; i < 6; i += 1) {
       const signature = geometricSignature(i);
+      const color = HEALTH_COLORS[telemetry.rotorHealth[i]!];
       const nx = signature.x;
       const ny = -signature.y;
-      ctx.strokeStyle = ROTOR_COLORS[i]!;
-      ctx.globalAlpha = telemetry.isolatedRotor === i ? 1 : 0.7;
-      ctx.lineWidth = telemetry.isolatedRotor === i ? 2.6 : 1.6;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = telemetry.isolatedRotor === i ? 1 : 0.6;
+      ctx.lineWidth = telemetry.isolatedRotor === i ? 4 : 1.6;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + nx * radius, cy + ny * radius);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.fillStyle = ROTOR_COLORS[i]!;
+      ctx.fillStyle = color;
       ctx.font = '600 12px "IBM Plex Sans", sans-serif';
       ctx.fillText(`M${i + 1}`, cx + nx * (radius + 14) - 8, cy + ny * (radius + 14) + 4);
     }
@@ -116,7 +118,7 @@ export function ResidualChart({ telemetry }: ResidualChartProps) {
   return (
     <canvas
       ref={canvasRef}
-      className="h-[280px] w-full rounded-xl border border-[#243656] bg-[#0a1222]"
+      className="absolute inset-0 h-full w-full rounded-xl bg-[#0a1222]"
       aria-label="Directional residual vector chart"
     />
   );

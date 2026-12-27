@@ -1,7 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectUsablePage } from "./layout";
 
 const APP_HOST = "127.0.0.1";
+
+/** A phone shows the controls or the state. A wide screen shows both, without the switch. */
+async function showGroup(page: Page, name: string) {
+  const group = page.getByRole("button", { name, exact: true });
+  if (await group.isVisible()) await group.click();
+}
+const showState = (page: Page) => showGroup(page, "Current state");
+const showControls = (page: Page) => showGroup(page, "Controls");
 
 test.beforeEach(async ({ page }) => {
   // The page must work when nothing but its own server can be reached.
@@ -16,6 +24,7 @@ test.beforeEach(async ({ page }) => {
 test("starts in a steady hover, with the paper it is based on", async ({ page }) => {
   await expect(page).toHaveTitle("Hexacopter Fault-Tolerant Control");
   await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
+  await showState(page);
   await expect(page.getByText("1.15 m")).toBeVisible();
   await expect(page.getByRole("link", { name: /DOI/ })).toHaveAttribute(
     "href",
@@ -36,17 +45,22 @@ test("a failed rotor is isolated and the vehicle stays up", async ({ page }) => 
   await page.getByRole("button", { name: "Single Rotor Failure" }).click();
 
   await expect(page.getByText("Fault Isolated: Rotor M1 — Allocation Reconfigured")).toBeVisible();
-  await expect(page.getByText("Temporal latch ON · anti-reduction barrier")).toBeVisible();
   await expect(page.getByLabel(/^M1/)).toHaveValue("0");
   await expectUsablePage(page);
+  await showState(page);
+  await expect(page.getByText("Latch ON")).toBeVisible();
+  await expect(page.getByText("M1 isolated")).toBeVisible();
+  await expectUsablePage(page);
 
+  await showControls(page);
   await page.getByRole("button", { name: "Reset All" }).click();
   await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
 });
 
 test("without fault-tolerant control the same failure is not survived", async ({ page }) => {
-  await page.getByRole("button", { name: "FTC ON" }).click();
-  await expect(page.getByRole("button", { name: "FTC OFF" })).toBeVisible();
+  const ftc = page.getByRole("switch", { name: "Fault-tolerant control" });
+  await ftc.click();
+  await expect(ftc).not.toBeChecked();
   await page.getByLabel(/^M5/).fill("0");
 
   await expect(page.getByText("Crash — press Reset All to recover the hover")).toBeVisible();
@@ -62,7 +76,7 @@ test("without fault-tolerant control the same failure is not survived", async ({
 });
 
 test("the crash notice can be closed, and its button covers nothing", async ({ page }) => {
-  await page.getByRole("button", { name: "FTC ON" }).click();
+  await page.getByRole("switch", { name: "Fault-tolerant control" }).click();
   await page.getByLabel(/^M5/).fill("0");
   const notice = page.locator("[data-sonner-toast]");
   const close = page.getByRole("button", { name: "Close toast" });
@@ -119,4 +133,44 @@ test("a gust is called wind, not a fault", async ({ page }) => {
   await expect(page.getByText("External Wind Disturbance — No False Trigger")).toBeVisible();
   await expect(page.getByText("Nominal", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Fault Isolated/)).toBeHidden();
+});
+
+test("everything fits a 14-inch laptop without scrolling", async ({ page }, { project }) => {
+  test.skip(project.name !== "desktop", "a laptop layout");
+  // From a 1920 x 1080 panel at 150% scaling to one at 125%, less the browser's own bars.
+  for (const viewport of [
+    { width: 1280, height: 585 },
+    { width: 1290, height: 690 },
+    { width: 1366, height: 633 },
+    { width: 1536, height: 730 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const name of ["Normal Hover", "4. Wind, then failure"]) {
+      await page.getByRole("button", { name }).click();
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(height, `${name} at ${viewport.width} x ${viewport.height}`).toBe(viewport.height);
+    }
+    await expect(page.getByRole("slider", { name: "Wind intensity" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading", { name: "Thrust allocation" })).toBeInViewport();
+  }
+});
+
+test("an explanation opens from its (i) button, and closes again", async ({ page }) => {
+  await showState(page);
+  const about = page.getByRole("button", { name: "About the directional residual vector" });
+  await about.click();
+  await expect(page.getByText(/The white arrow is the live residual/)).toBeVisible();
+  await expectUsablePage(page);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(/The white arrow is the live residual/)).toBeHidden();
+});
+
+test("on a phone the vehicle stays in sight down to the last control", async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === "desktop", "a phone layout");
+  await page.getByRole("slider", { name: "Wind intensity" }).scrollIntoViewIfNeeded();
+  await expect(page.locator("canvas").first()).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByText("Nominal", { exact: true })).toBeInViewport();
 });
